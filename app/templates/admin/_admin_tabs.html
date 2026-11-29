@@ -1,8 +1,9 @@
 {# The heading and switch at the top of every Admin page. Set `admin_tab` before including this. #}
 <h1 class="page-title">Admin settings</h1>
-<p class="subtitle">Accounts, business units and the record of every action.</p>
+<p class="subtitle">Accounts, business units, email and AI settings, and the record of every action.</p>
 <nav class="segmented" style="margin: 1.5rem 0" aria-label="Admin pages">
   <a href="/admin/accounts" {% if admin_tab == 'accounts' %}aria-current="page"{% endif %}>Accounts</a>
   <a href="/admin/business-units" {% if admin_tab == 'units' %}aria-current="page"{% endif %}>Business units</a>
+  <a href="/admin/settings" {% if admin_tab == 'settings' %}aria-current="page"{% endif %}>Settings</a>
   <a href="/admin/audit-log" {% if admin_tab == 'audit' %}aria-current="page"{% endif %}>Audit log</a>
 </nav>

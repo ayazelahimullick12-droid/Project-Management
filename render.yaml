@@ -1,36 +1,36 @@
 # Tells Render how to run the app (Render reads this file from the repository).
-# Values marked "sync: false" are secrets: Render asks you to type them in.
+# Values marked "sync: false" are asked for when you create the service.
+#
+# Only what the app needs before it can reach the database is set here. Email, the
+# Gemini keys and the other settings are set by the Admin on Admin → Settings.
 
 services:
   - type: web
     name: brac-project-management
     runtime: python
     plan: free
+    region: frankfurt          # close to Clever Cloud's database in Paris
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: 3.12.4
-      - key: SECRET_KEY
+      - key: SECRET_KEY          # never change it once the app is in use
         generateValue: true
       - key: HTTPS_ONLY_COOKIES
         value: "true"
       - key: TIME_ZONE
         value: Asia/Dhaka
-      - key: SITE_URL
+      - key: DATABASE_MAX_CONNECTIONS
+        value: "3"
+      - key: SITE_URL            # e.g. https://brac-project-management.onrender.com
         sync: false
-      - key: DATABASE_URL
+      - key: DATABASE_URL        # mysql+pymysql://USER:PASSWORD@HOST:PORT/DATABASE
         sync: false
       - key: FIRST_ADMIN_NAME
         value: Admin
       - key: FIRST_ADMIN_EMAIL
         sync: false
-      - key: FIRST_ADMIN_PASSWORD
-        sync: false
-      - key: EMAIL_METHOD
-        value: brevo
-      - key: EMAIL_FROM_ADDRESS
-        sync: false
-      - key: BREVO_API_KEY
+      - key: FIRST_ADMIN_PASSWORD  # delete it on Render after the first sign-in
         sync: false

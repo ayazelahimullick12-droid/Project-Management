@@ -9,16 +9,23 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
 from app import settings
 
-# SQLite (used on your computer) needs one extra option to work with a web server.
-extra_options = {}
 if settings.DATABASE_URL.startswith("sqlite"):
-    extra_options = {"check_same_thread": False}
-
-engine = create_engine(
-    settings.DATABASE_URL,
-    connect_args=extra_options,
-    pool_pre_ping=True,  # re-opens connections the database closed while idle
-)
+    # SQLite (used on your computer) needs one extra option to work with a web server.
+    engine = create_engine(
+        settings.DATABASE_URL,
+        connect_args={"check_same_thread": False},
+    )
+else:
+    # MySQL. Free databases allow only a few connections at once, so the app keeps
+    # at most DATABASE_MAX_CONNECTIONS open and makes a page wait for a free one.
+    engine = create_engine(
+        settings.DATABASE_URL,
+        pool_size=settings.DATABASE_MAX_CONNECTIONS,
+        max_overflow=0,       # never open more than pool_size
+        pool_timeout=30,      # seconds a page waits for a free connection
+        pool_recycle=280,     # renew connections before the server drops idle ones
+        pool_pre_ping=True,   # check a connection still works before using it
+    )
 
 # A "session" is one conversation with the database: read, change, then commit.
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)

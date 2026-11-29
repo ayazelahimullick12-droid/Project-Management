@@ -2,7 +2,7 @@
 6-digit codes we email to people: to confirm their email, or to reset a password.
 
 - Only a fingerprint (SHA-256 hash) of the code is saved.
-- A code stops working after settings.EMAIL_CODE_MINUTES minutes,
+- A code stops working after the minutes set on Admin → Settings,
   after it is used once, or after MAX_WRONG_TRIES wrong guesses.
 - Asking for a new code switches off the older one.
 """
@@ -15,7 +15,7 @@ from datetime import timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import settings
+from app import app_settings
 from app.clock import utc_now
 from app.models import EmailCode, User
 
@@ -40,7 +40,7 @@ def create_code(db: Session, user: User, purpose: str) -> str:
             user_id=user.id,
             purpose=purpose,
             code_hash=fingerprint(code),
-            expires_at=utc_now() + timedelta(minutes=settings.EMAIL_CODE_MINUTES),
+            expires_at=utc_now() + timedelta(minutes=app_settings.get_number(db, "email_code_minutes")),
         )
     )
     return code

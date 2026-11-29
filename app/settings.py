@@ -48,6 +48,10 @@ HTTPS_ONLY_COOKIES = read_yes_no("HTTPS_ONLY_COOKIES")
 #   On Render: MySQL, e.g. mysql+pymysql://user:password@host:3306/brac_pm
 DATABASE_URL = read("DATABASE_URL", f"sqlite:///{PROJECT_FOLDER / 'local.db'}")
 
+# The most database connections the app opens at once. Free databases allow
+# very few (Clever Cloud's free MySQL: about 5), so keep this below their limit.
+DATABASE_MAX_CONNECTIONS = int(read("DATABASE_MAX_CONNECTIONS", "3"))
+
 # Times are saved in UTC and shown in this time zone.
 TIME_ZONE = read("TIME_ZONE", "Asia/Dhaka")
 
@@ -57,20 +61,10 @@ FIRST_ADMIN_NAME = read("FIRST_ADMIN_NAME", "Admin")
 FIRST_ADMIN_EMAIL = read("FIRST_ADMIN_EMAIL").lower()
 FIRST_ADMIN_PASSWORD = read("FIRST_ADMIN_PASSWORD")
 
-# How emails are sent. See app/email_sender.py.
-#   console = print them in the terminal (for your computer)
-#   smtp    = a normal mail server (blocked on Render's free plan)
-#   brevo   = Brevo's email API over https (works on Render's free plan)
-EMAIL_METHOD = read("EMAIL_METHOD", "console").lower()
-EMAIL_FROM_ADDRESS = read("EMAIL_FROM_ADDRESS", "no-reply@example.com")
-EMAIL_FROM_NAME = read("EMAIL_FROM_NAME", APP_NAME)
-
-SMTP_HOST = read("SMTP_HOST")
-SMTP_PORT = int(read("SMTP_PORT", "587"))
-SMTP_USERNAME = read("SMTP_USERNAME")
-SMTP_PASSWORD = read("SMTP_PASSWORD")
-
-BREVO_API_KEY = read("BREVO_API_KEY")
-
-# How long an emailed code (email check, password reset) keeps working.
-EMAIL_CODE_MINUTES = int(read("EMAIL_CODE_MINUTES", "15"))
+# Email, the Gemini keys and the other settings are NOT here: the Admin sets them
+# on the Admin → Settings page (see app/app_settings.py).
+#
+# The one exception: how emails are sent until the Admin chooses.
+#   console = print them in the terminal (good on your computer)
+#   off     = don't send (the Admin sets up email after the first sign-in)
+DEFAULT_EMAIL_METHOD = read("EMAIL_METHOD", "off").lower()

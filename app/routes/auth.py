@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import settings
+from app import app_settings, settings
 from app.audit import record
 from app.database import get_db
 from app.email_codes import RESET_PASSWORD, VERIFY_EMAIL, create_code, use_code
@@ -46,6 +46,7 @@ def find_user_by_email(db: Session, email: str) -> User | None:
 def sign_up_page(request: Request, db: Database):
     return render(request, "auth/sign_up.html", {
         "units": active_business_units(db), "form": {}, "errors": {},
+        "email_problem": app_settings.email_problem(db),
     })
 
 
@@ -61,6 +62,10 @@ def sign_up(
     password: FormText = "",
     confirm_password: FormText = "",
 ):
+    # Nobody can sign up until the Admin has set up email: the code could not be sent.
+    if app_settings.email_problem(db):
+        return go_to("/sign-up")
+
     full_name = full_name.strip()
     designation = designation.strip()
     email = email.strip().lower()
@@ -131,7 +136,7 @@ def send_email_check_code(db: Session, user: User) -> bool:
         f"Hello {user.full_name},\n\n"
         f"Your code is: {code}\n\n"
         f"Type it on the 'Confirm your email' page. "
-        f"It works for {settings.EMAIL_CODE_MINUTES} minutes.\n\n"
+        f"It works for {app_settings.get_number(db, 'email_code_minutes')} minutes.\n\n"
         f"If you did not sign up, you can ignore this email.",
     )
 
@@ -285,7 +290,7 @@ def send_reset_code(db: Session, user: User) -> bool:
         f"Hello {user.full_name},\n\n"
         f"Your password reset code is: {code}\n\n"
         f"Open {settings.SITE_URL}/reset-password and type it there. "
-        f"It works for {settings.EMAIL_CODE_MINUTES} minutes.\n\n"
+        f"It works for {app_settings.get_number(db, 'email_code_minutes')} minutes.\n\n"
         f"If you did not ask for this, you can ignore this email.",
     )
 

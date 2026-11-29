@@ -14,6 +14,7 @@ from datetime import datetime
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
+from app import app_settings
 from app import project_rules as rules
 from app.models import Project, ProjectMember, ProjectStatus, User, UserStatus
 
@@ -30,6 +31,15 @@ class Task:
 
 def tasks_for(db: Session, user: User) -> list[Task]:
     tasks: list[Task] = []
+
+    # The Admin sets up email first: without it nobody can sign up.
+    if user.is_admin and app_settings.email_problem(db):
+        tasks.append(Task(
+            title="Set up email, so new people can sign up",
+            button="Set up",
+            url="/admin/settings",
+            place="Admin",
+        ))
 
     # The Admin approves new accounts.
     if user.is_admin:
@@ -63,7 +73,7 @@ def tasks_for(db: Session, user: User) -> list[Task]:
                 project=project,
             ))
 
-    tasks.sort(key=lambda t: t.since or datetime.max)
+    tasks.sort(key=lambda t: t.since or datetime.min)  # oldest first; set-up tasks (no date) on top
     return tasks
 
 

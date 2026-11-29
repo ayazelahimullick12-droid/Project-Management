@@ -46,6 +46,7 @@
 /* ---------------------------------------------------------------- base */
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }  /* "hidden" wins over display rules below */
 html { font-size: 106.25%; height: 100%; }
 body {
   margin: 0;

@@ -4,6 +4,7 @@ The Admin's pages:
     /admin/accounts/{id}     - one account: correct details, approve, reject,
                                deactivate, reactivate, send a password reset code
     /admin/business-units    - the list of BRAC business units
+    /admin/settings          - email, the Gemini keys, how long codes work
     /admin/audit-log         - every action in the app
 
 Every page here uses admin_user, so only the Admin can open them.
@@ -15,7 +16,7 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import settings
+from app import app_settings, settings
 from app.audit import record
 from app.clock import utc_now
 from app.database import get_db
@@ -316,3 +317,83 @@ def audit_log_page(request: Request, db: Database, admin: Admin, page: int = 1):
         "page": page,
         "has_next_page": len(entries) > AUDIT_PAGE_SIZE,
     })
+
+
+# ---------------------------------------------------------------------------
+# Settings (email, Gemini keys, code lifetime)
+# ---------------------------------------------------------------------------
+
+@router.get("/settings")
+def settings_page(request: Request, db: Database, admin: Admin):
+    return render(request, "admin/settings.html", {
+        "groups": app_settings.GROUPS,
+        "settings": app_settings.SETTINGS,
+        "values": {s.key: ("" if s.secret else app_settings.get(db, s.key)) for s in app_settings.SETTINGS},
+        "hints": {s.key: app_settings.secret_hint(db, s.key) for s in app_settings.SETTINGS if s.secret},
+        "email_problem": app_settings.email_problem(db),
+        "errors": {},
+    })
+
+
+@router.post("/settings")
+async def save_settings(request: Request, db: Database, admin: Admin):
+    form = await request.form()
+
+    # Check the numbers and choices first; save nothing if something is wrong.
+    errors = {}
+    for info in app_settings.SETTINGS:
+        value = str(form.get(info.key, "")).strip()
+        if info.kind == "number" and value and not value.isdigit():
+            errors[info.key] = "Please type a whole number."
+        if info.kind == "choice" and value and value not in info.choices:
+            errors[info.key] = "Please choose one of the options."
+    if errors:
+        flash(request, "Nothing was saved. Please correct the fields marked in red.", "error")
+        return render(request, "admin/settings.html", {
+            "groups": app_settings.GROUPS,
+            "settings": app_settings.SETTINGS,
+            "values": {s.key: ("" if s.secret else str(form.get(s.key, ""))) for s in app_settings.SETTINGS},
+            "hints": {s.key: app_settings.secret_hint(db, s.key) for s in app_settings.SETTINGS if s.secret},
+            "email_problem": app_settings.email_problem(db),
+            "errors": errors,
+        }, status_code=400)
+
+    changed = []
+    for info in app_settings.SETTINGS:
+        value = str(form.get(info.key, "")).strip()
+        if info.secret:
+            # A secret box left empty keeps the saved key; the "Remove" tick clears it.
+            if form.get(f"remove_{info.key}") == "yes":
+                app_settings.save(db, info.key, "", admin)
+                changed.append(info.label)
+            elif value:
+                app_settings.save(db, info.key, value, admin)
+                changed.append(info.label)
+        elif value != app_settings.get(db, info.key):
+            app_settings.save(db, info.key, value, admin)
+            changed.append(info.label)
+
+    if changed:
+        # The audit log names what changed, never the values (keys stay secret).
+        record(db, "Changed the settings", actor=admin, details=", ".join(changed))
+        db.commit()
+        flash(request, f"Saved: {', '.join(changed)}.")
+    else:
+        flash(request, "Nothing was changed.")
+    return go_to("/admin/settings")
+
+
+@router.post("/settings/test-email")
+def send_test_email(request: Request, db: Database, admin: Admin):
+    problem = app_settings.email_problem(db)
+    if problem:
+        flash(request, f"Can't send yet: {problem}", "error")
+    elif send_email(
+        admin.email,
+        "Test email from BRAC Project Management",
+        f"Hello {admin.full_name},\n\nEmail is working. People can now sign up and get their codes.",
+    ):
+        flash(request, f"Test email sent to {admin.email}. Check the inbox (and the spam folder).")
+    else:
+        flash(request, "The test email could not be sent. Check the settings; the server log has the details.", "error")
+    return go_to("/admin/settings")

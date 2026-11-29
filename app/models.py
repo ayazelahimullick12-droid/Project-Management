@@ -183,6 +183,25 @@ class ProjectMember(Base):
 
 
 # ---------------------------------------------------------------------------
+# Settings the Admin changes in the app (email, Gemini keys...)
+# ---------------------------------------------------------------------------
+
+class Setting(Base):
+    """One setting, e.g. key="email_method", value="brevo".
+
+    The list of settings, their labels and defaults is in app/app_settings.py.
+    Secret values (API keys, passwords) are saved locked (app/secret_box.py).
+    """
+
+    __tablename__ = "settings"
+
+    key: Mapped[str] = mapped_column(String(60), primary_key=True)
+    value: Mapped[str] = mapped_column(Text, default="")
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=utc_now, onupdate=utc_now)
+    updated_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
+
+
+# ---------------------------------------------------------------------------
 # Audit log
 # ---------------------------------------------------------------------------
 

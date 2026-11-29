@@ -1,22 +1,21 @@
-{% extends "base.html" %}
+{% extends "auth/_auth_base.html" %}
 {% block title %}Confirm your email{% endblock %}
-{% block content %}
-  <div class="card narrow">
-    <h1>Confirm your email</h1>
-    <p>We sent a 6-digit code to <strong>{{ email }}</strong>. Type it below.</p>
+{% block intro %}
+  <h1 class="auth-title">Confirm your <span class="grad">email</span></h1>
+  <p class="auth-lead">We sent a 6-digit code to <b style="color: var(--ink)">{{ email }}</b>. Type it below.</p>
+{% endblock %}
+{% block card %}
+  {% if error %}<div class="note note-red" role="alert" style="margin-bottom: 1rem">{{ icon("triangle-alert", "icon-sm") }} {{ error }}</div>{% endif %}
 
-    {% if error %}<p class="field-error" role="alert">{{ error }}</p>{% endif %}
+  <form method="post" action="/verify-email">
+    <label class="field">
+      <span class="field-label">Code</span>
+      <input class="input code-input" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required autofocus>
+    </label>
+    <button class="button button-hero" type="submit">Confirm</button>
+  </form>
 
-    <form method="post" action="/verify-email">
-      <label for="code">Code</label>
-      <input id="code" name="code" inputmode="numeric" autocomplete="one-time-code"
-             maxlength="6" class="code-input" required autofocus>
-      <button class="button button-wide" type="submit">Confirm</button>
-    </form>
-
-    <form method="post" action="/verify-email/send-again" class="form-links">
-      Didn't get it? Check your spam folder, or
-      <button class="link-button" type="submit">send a new code</button>.
-    </form>
-  </div>
+  <form method="post" action="/verify-email/send-again" class="auth-links">
+    Didn't get it? Check your spam folder, or <button class="link-button" type="submit">send a new code</button>.
+  </form>
 {% endblock %}

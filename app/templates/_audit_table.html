@@ -1,26 +1,28 @@
 {#
-  A table of audit entries. Used by the Admin's audit log, a project's activity
-  log and an account page.
+  A list of audit entries. Used by the Admin's audit log, a project's activity log
+  and an account page.
     entries      = the AuditEntry rows to show
     show_project = true to add a "Project" column
 #}
+{% from "_macros.html" import avatar %}
 {% if entries %}
-  <div class="table-wrap">
-    <table>
-      <thead>
-        <tr><th>When</th><th>Who</th>{% if show_project %}<th>Project</th>{% endif %}<th>What</th></tr>
-      </thead>
-      <tbody>
-        {% for entry in entries %}
-          <tr>
-            <td class="nowrap">{{ entry.at | local_time }}</td>
-            <td>{{ entry.actor.full_name if entry.actor else "The app" }}</td>
-            {% if show_project %}<td>{{ entry.project.name if entry.project else "" }}</td>{% endif %}
-            <td>{{ entry.action }}{% if entry.details %}<div class="muted">{{ entry.details }}</div>{% endif %}</td>
-          </tr>
-        {% endfor %}
-      </tbody>
-    </table>
+  <div class="card list-card">
+    <div class="list-head {{ 'cols-audit-project' if show_project else 'cols-audit' }}">
+      <span>When</span><span>Who</span>{% if show_project %}<span>Project</span>{% endif %}<span>What</span>
+    </div>
+    <ul class="list-rows">
+      {% for entry in entries %}
+        <li class="list-row {{ 'cols-audit-project' if show_project else 'cols-audit' }}" style="padding: 0.75rem 1.25rem">
+          <span class="small muted">{{ entry.at | local_time }}</span>
+          <span class="with-icon" style="gap: 0.5rem">
+            {% if entry.actor %}{{ avatar(entry.actor, 24) }}{% endif %}
+            <span style="font-weight: 500">{{ entry.actor.full_name if entry.actor else "The app" }}</span>
+          </span>
+          {% if show_project %}<span class="muted">{{ entry.project.name if entry.project else "—" }}</span>{% endif %}
+          <span>{{ entry.action }}{% if entry.details %}<span class="small muted" style="display: block">{{ entry.details }}</span>{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
   </div>
 {% else %}
   <p class="muted">Nothing yet.</p>

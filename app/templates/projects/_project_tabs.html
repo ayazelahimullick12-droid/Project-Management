@@ -1,9 +1,30 @@
-{# The project's name and its tabs. Set `tab` to the current one. More tabs come in later steps. #}
-<p><a href="/projects">← All projects</a></p>
-<h1>{{ project.name }}
-  {% if project.is_archived %}<span class="tag tag-warn">Archived · read-only</span>{% endif %}</h1>
-<nav class="tabs" aria-label="Project pages">
-  <a href="/projects/{{ project.id }}" {% if tab == 'overview' %}aria-current="page"{% endif %}>Overview</a>
-  <a href="/projects/{{ project.id }}/team" {% if tab == 'team' %}aria-current="page"{% endif %}>Team</a>
-  <a href="/projects/{{ project.id }}/activity" {% if tab == 'activity' %}aria-current="page"{% endif %}>Activity log</a>
-</nav>
+{#
+  The project's tabs: the second line of the top bar, in the order of the steps.
+  `tab` says which one is open. Tabs for steps that are not built yet are shown
+  greyed out; they become links as each step is built.
+#}
+<div class="project-tabs-band">
+  <nav class="project-tabs" aria-label="Project">
+    <div class="tabs-scroll">
+    <a class="project-tab first" href="/projects/{{ project.id }}" {% if tab == 'overview' %}aria-current="page"{% endif %}>{{ icon("layout-dashboard") }} Overview</a>
+    <span class="project-tab later" title="Comes in the next step of the build">{{ icon("clipboard-list") }} Questions &amp; facts</span>
+    <span class="project-tab later" title="Comes in a later step of the build">{{ icon("file-text") }} Proposal &amp; Charter</span>
+    <span class="project-tab later" title="Comes in a later step of the build">{{ icon("file-text") }} BRD</span>
+    <span class="project-tab later" title="Comes in a later step of the build">{{ icon("file-text") }} SRS</span>
+    <span class="project-tab later" title="Comes in a later step of the build">{{ icon("flask-conical") }} SQA</span>
+    <span class="project-tab later" title="Comes in a later step of the build">{{ icon("user-check") }} UAT</span>
+    </div>
+
+    <details class="menu">
+      <summary class="project-tab" {% if tab in ('team', 'activity') %}aria-current="page"{% endif %}>
+        {{ icon("ellipsis") }} More <span class="turn" style="display: inline-flex">{{ icon("chevron-down", "icon-xs") }}</span>
+      </summary>
+      <div class="menu-panel" style="width: 16rem">
+        <div class="menu-items">
+          <a class="menu-item" href="/projects/{{ project.id }}/team">Team</a>
+          <a class="menu-item" href="/projects/{{ project.id }}/activity">Activity log</a>
+        </div>
+      </div>
+    </details>
+  </nav>
+</div>

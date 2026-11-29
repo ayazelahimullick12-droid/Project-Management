@@ -1,25 +1,54 @@
+{#
+  Home ("To do"): only what this person has to do, oldest first, one button each.
+  Copied from the prototype's src/simple/TodoPage.tsx.
+#}
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
+{% from "_macros.html" import project_icon, wait_label %}
+{% block title %}To do{% endblock %}
 {% block content %}
   {% set me = request.state.user %}
-  <h1>Hello, {{ me.full_name }}</h1>
+  {% set tasks = request.state.tasks %}
+  <div class="page-wide">
+    <div class="eyebrow">{{ today }}</div>
+    <h1 class="page-title">{{ greeting }}, {{ me.full_name.split()[0] }}</h1>
+    {% if tasks %}
+      <p class="subtitle">You have {{ tasks|length }} thing{{ "s" if tasks|length > 1 }} to do.</p>
+    {% endif %}
 
-  {% if waiting_accounts %}
-    <div class="next-step">
-      <p><strong>{{ waiting_accounts }}</strong>
-        {{ "account is" if waiting_accounts == 1 else "accounts are" }} waiting for your approval.</p>
-      <a class="button" href="/admin/accounts">Review accounts</a>
+    <div class="page-body">
+      {% if tasks %}
+        <div class="card list-card">
+          <div class="list-head cols-todo">
+            <span>Task</span><span>Project</span><span>Waiting</span><span class="sr-only">Action</span>
+          </div>
+          <ul class="list-rows">
+            {% for task in tasks %}
+              <li>
+                <a class="list-row cols-todo" href="{{ task.url }}">
+                  <span class="title">{{ task.title }}</span>
+                  <span class="with-icon muted" style="gap: 0.5rem">
+                    {% if task.project %}
+                      {{ project_icon(task.project, 24) }} <span>{{ task.project.name }}</span>
+                    {% else %}
+                      {{ icon("settings") }} <span>{{ task.place }}</span>
+                    {% endif %}
+                  </span>
+                  <span><span class="mobile-label">Waiting </span>{{ wait_label(task.since) }}</span>
+                  <span class="text-right">
+                    <span class="button button-row {% if loop.first %}button-primary{% endif %}">{{ task.button }}</span>
+                  </span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% else %}
+        <div class="card empty">
+          <span class="circle">{{ icon("circle-check") }}</span>
+          <div class="title">Nothing to do right now</div>
+          <div class="text">We will send you an email when something needs you.</div>
+        </div>
+      {% endif %}
     </div>
-  {% endif %}
-
-  <div class="section-head">
-    <h2>Your projects</h2>
-    <a class="button" href="/projects/new">Start a project</a>
   </div>
-
-  {% if projects %}
-    {% include "projects/_project_cards.html" %}
-  {% else %}
-    <p class="muted">You are not in any project yet. Start one, or ask a Project Manager to add you.</p>
-  {% endif %}
 {% endblock %}

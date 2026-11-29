@@ -1,9 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Not allowed{% endblock %}
 {% block content %}
-  <div class="card narrow">
-    <h1>You can't open this page</h1>
-    <p>{{ message }}</p>
-    <a class="button" href="/">Go to Home</a>
+  <div class="page-narrow">
+    <div class="card empty">
+      <span class="circle" style="background: var(--red-bg); color: var(--red-text)">{{ icon("triangle-alert") }}</span>
+      <div class="title">You can't open this page</div>
+      <div class="text">{{ message }}</div>
+      <a class="button button-primary" href="/" style="margin-top: 1.5rem">Go to your To do</a>
+    </div>
   </div>
 {% endblock %}

@@ -9,12 +9,25 @@ from fastapi import Request
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from app import display
+from app import project_rules
 from app.clock import local_time_text
+from app.icons import icon
 
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
-# In templates, write  {{ some_time | local_time }}  to show Dhaka time.
+# Things templates can use. For example:
+#   {{ some_time | local_time }}   -> "29 Nov 2026, 03:45 PM" (Dhaka time)
+#   {{ some_time | ago }}          -> "4 days ago"
+#   {{ icon("plus") }}             -> an icon (see app/icons.py)
 templates.env.filters["local_time"] = local_time_text
+templates.env.filters["ago"] = display.time_ago
+templates.env.filters["short_date"] = display.short_date
+templates.env.filters["initials"] = display.initials
+templates.env.globals["icon"] = icon
+templates.env.globals["colour_for"] = display.colour_for
+templates.env.globals["days_waiting"] = display.days_waiting
+templates.env.globals["rules"] = project_rules  # the steps, teams and role names
 
 
 def render(request: Request, template_name: str, context: dict | None = None, status_code: int = 200):

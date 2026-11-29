@@ -1,0 +1,43 @@
+{#
+  Small pieces used on many pages, copied from the prototype's look.
+  Use them with:  {% from "_macros.html" import avatar, project_icon, wait_label, step_bar %}
+#}
+
+{# A round avatar with the person's initials, in a colour picked from their id. #}
+{% macro avatar(user, size=28) -%}
+  {%- set c = colour_for(user.id) -%}
+  <span class="avatar" title="{{ user.full_name }}"
+        style="width: {{ size }}px; height: {{ size }}px; font-size: {{ (size * 0.38)|round(1) }}px; background: linear-gradient(135deg, {{ c }}, {{ c }}cc)">{{ user.full_name|initials }}</span>
+{%- endmacro %}
+
+{# A project's coloured square with its first letter. #}
+{% macro project_icon(project, size=28) -%}
+  {%- set c = colour_for(project.id) -%}
+  <span class="project-icon" aria-hidden="true"
+        style="width: {{ size }}px; height: {{ size }}px; font-size: {{ (size * 0.42)|round(1) }}px; background: linear-gradient(160deg, {{ c }}2e, {{ c }}14); color: {{ c }}; box-shadow: inset 0 0 0 1px {{ c }}26">{{ project.name.strip()[0]|upper }}</span>
+{%- endmacro %}
+
+{# How long something has waited: grey under a day, amber up to 3 days, red after. #}
+{% macro wait_label(since) -%}
+  {%- if since -%}
+    {%- set days = days_waiting(since) -%}
+    <span class="wait {% if days > 3 %}wait-red{% elif days >= 1 %}wait-amber{% endif %}">{{ (since|ago).replace(" ago", "") }}</span>
+  {%- else -%}
+    <span class="small muted">—</span>
+  {%- endif -%}
+{%- endmacro %}
+
+{# "Step 3 of 7" as a thin bar of 7 parts with the step name under it. #}
+{% macro step_bar(project, rules) -%}
+  <span style="display: block; min-width: 0">
+    <span class="step-bar" aria-hidden="true">
+      {%- for _ in rules.PROJECT_STEPS %}<span class="{% if loop.index <= project.current_step %}filled{% endif %}"></span>{% endfor -%}
+    </span>
+    <span class="step-bar-text">{{ rules.step_text(project) }}</span>
+  </span>
+{%- endmacro %}
+
+{# A form field: label, the input, an optional hint and error. #}
+{% macro field_error(errors, name) -%}
+  {%- if errors and errors[name] %}<span class="field-error" role="alert">{{ errors[name] }}</span>{% endif -%}
+{%- endmacro %}

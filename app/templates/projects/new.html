@@ -1,19 +1,24 @@
 {% extends "base.html" %}
-{% block title %}Start a project{% endblock %}
+{% from "_macros.html" import field_error %}
+{% block title %}Start a new project{% endblock %}
 {% block content %}
-  <div class="card narrow">
-    <h1>Start a project</h1>
-    <p class="muted">You become the Project Owner and the Project Manager. You can add your team on the next page.</p>
+  <div class="page-narrow">
+    <a class="back-link" href="/projects">{{ icon("arrow-left") }} Projects</a>
+    <h1 class="page-title">Start a new project</h1>
+    <p class="subtitle">You become the Project Owner and the Project Manager. You add your team on the next page.</p>
 
-    <form method="post" action="/projects/new">
-      <label for="name">Project name</label>
-      <input id="name" name="name" value="{{ form.name or '' }}" required autofocus>
-      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
-
-      <label for="description">What is it about? <span class="hint">(you can change this later)</span></label>
-      <textarea id="description" name="description" rows="5">{{ form.description or '' }}</textarea>
-
-      <button class="button button-wide" type="submit">Create the project</button>
+    <form class="card card-pad page-body" method="post" action="/projects/new" style="display: block">
+      <label class="field">
+        <span class="field-label">Project name</span>
+        <input class="input" name="name" value="{{ form.name or '' }}" required autofocus>
+        {{ field_error(errors, "name") }}
+      </label>
+      <label class="field">
+        <span class="field-label">What is it about?</span>
+        <textarea class="input" name="description" rows="5">{{ form.description or '' }}</textarea>
+        <span class="field-hint">A few sentences are enough. You can change this later.</span>
+      </label>
+      <button class="button button-primary button-lg" type="submit">{{ icon("plus") }} Create the project</button>
     </form>
   </div>
 {% endblock %}

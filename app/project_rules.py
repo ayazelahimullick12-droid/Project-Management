@@ -8,20 +8,39 @@ Keep these rules here, not inside the page code, so they are easy to find and ch
 from app.models import Project, ProjectMember, User
 from app.security import NotAllowed
 
-# The 7 steps every project goes through (FEATURES.md section 1).
+# The 7 steps every project goes through (FEATURES.md section 1), named as in the prototype.
+# The 7th, "Finished", is reached when user testing is signed off.
 PROJECT_STEPS = [
     "Gathering information",
-    "Proposal & Charter",
-    "Business requirements (BRD)",
-    "Software requirements (SRS)",
-    "Technical testing (SQA)",
-    "User testing (UAT)",
-    "Complete",
+    "Proposal and charter",
+    "Business requirements",
+    "Software requirements",
+    "Technical testing",
+    "User testing",
+    "Finished",
 ]
+
+
+def step_text(project: Project) -> str:
+    """E.g. 'Step 3 of 7: Business requirements', or 'Finished'."""
+    if project.current_step >= len(PROJECT_STEPS):
+        return "Finished"
+    return f"Step {project.current_step} of {len(PROJECT_STEPS)}: {PROJECT_STEPS[project.current_step - 1]}"
+
+
+def my_role(project: Project, user: User) -> str:
+    """This person's role(s) in the project, e.g. 'Project Owner · Project Manager (PM)'."""
+    roles = []
+    if is_owner(project, user):
+        roles.append("Project Owner")
+    roles += [role_title(m) for m in project.members if m.user_id == user.id]
+    if not roles and user.is_admin:
+        roles.append("Admin (can read)")
+    return " · ".join(roles)
 
 # The teams of a project. The key is saved in the database; the text is shown.
 TEAMS = {
-    "pm": "Project Management team",
+    "pm": "PM team",
     "tech": "Tech team",
     "stakeholder": "Stakeholder team",
     "sponsor": "Sponsor team",
@@ -29,7 +48,7 @@ TEAMS = {
 
 # What the head and the other members of each team are called.
 HEAD_TITLES = {
-    "pm": "Project Manager (PM)",
+    "pm": "Project Manager",
     "tech": "Tech head",
     "stakeholder": "Stakeholder head",
     "sponsor": "Sponsor head",

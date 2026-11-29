@@ -82,7 +82,11 @@ def current_user(request: Request, db: Session = Depends(get_db)) -> User:
         request.session.pop("user_id", None)
         raise NotSignedIn()
 
-    request.state.user = user  # lets the page header show their name
+    # Lets the top bar show their name and how many things wait for them.
+    from app.todo import tasks_for  # imported here to avoid a circular import
+
+    request.state.user = user
+    request.state.tasks = tasks_for(db, user)
     return user
 
 

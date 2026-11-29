@@ -1,38 +1,51 @@
 {% extends "base.html" %}
+{% from "_macros.html" import avatar, wait_label %}
 {% block title %}Accounts{% endblock %}
 {% block content %}
   {% set admin_tab = 'accounts' %}
   {% include "admin/_admin_tabs.html" %}
 
-  <nav class="filter" aria-label="Which accounts">
-    <a href="/admin/accounts?show=waiting" {% if show == 'waiting' %}aria-current="page"{% endif %}>
-      Waiting for approval ({{ waiting_count }})</a>
-    <a href="/admin/accounts?show=all" {% if show == 'all' %}aria-current="page"{% endif %}>All accounts</a>
-  </nav>
+  <div class="row-wrap" style="margin-bottom: 1rem">
+    <a class="button button-sm {% if show == 'waiting' %}button-primary{% endif %}" href="/admin/accounts?show=waiting">
+      Waiting for approval <span class="count {% if show == 'waiting' %}count-quiet{% endif %}" style="{% if show == 'waiting' %}background: rgb(255 255 255 / 0.25); color: #fff{% endif %}">{{ waiting_count }}</span></a>
+    <a class="button button-sm {% if show == 'all' %}button-primary{% endif %}" href="/admin/accounts?show=all">All accounts</a>
+  </div>
 
   {% if accounts %}
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr><th>Name</th><th>Designation</th><th>Business unit</th><th>Email</th><th>Status</th><th>Signed up</th><th></th></tr>
-        </thead>
-        <tbody>
-          {% for account in accounts %}
-            <tr>
-              <td>{{ account.full_name }}{% if account.is_admin %} <span class="tag">Admin</span>{% endif %}</td>
-              <td>{{ account.designation }}</td>
-              <td>{{ account.unit_name }}{% if account.business_unit_other %} <span class="tag tag-warn">not on the list</span>{% endif %}</td>
-              <td>{{ account.email }}</td>
-              <td><span class="status status-{{ account.status }}">{{ account.status_label }}</span></td>
-              <td>{{ account.created_at | local_time }}</td>
-              <td><a class="button button-small" href="/admin/accounts/{{ account.id }}">Open</a></td>
-            </tr>
-          {% endfor %}
-        </tbody>
-      </table>
+    <div class="card list-card">
+      <div class="list-head cols-accounts">
+        <span>Person</span><span>Business unit</span><span>Status</span><span>Signed up</span>
+      </div>
+      <ul class="list-rows">
+        {% for account in accounts %}
+          <li>
+            <a class="list-row cols-accounts" href="/admin/accounts/{{ account.id }}">
+              <span class="with-icon">
+                {{ avatar(account, 36) }}
+                <span style="min-width: 0">
+                  <span class="title strong" style="font-size: 1rem">{{ account.full_name }}
+                    {% if account.is_admin %}<span class="badge badge-magenta">Admin</span>{% endif %}</span>
+                  <span class="sub">{{ account.designation }} · {{ account.email }}</span>
+                </span>
+              </span>
+              <span>{{ account.unit_name }}
+                {% if account.business_unit_other %}<span class="badge badge-amber">not on the list</span>{% endif %}</span>
+              <span>
+                {% set tone = {"active": "badge-green", "pending_approval": "badge-amber", "email_unverified": "", "rejected": "badge-red", "deactivated": "badge-red"}[account.status] %}
+                <span class="badge {{ tone }}">{{ account.status_label }}</span>
+              </span>
+              <span>{% if account.status == 'pending_approval' %}{{ wait_label(account.created_at) }}{% else %}<span class="small muted">{{ account.created_at|short_date }}</span>{% endif %}</span>
+            </a>
+          </li>
+        {% endfor %}
+      </ul>
     </div>
   {% elif show == 'waiting' %}
-    <p class="muted">No accounts are waiting for approval.</p>
+    <div class="card empty">
+      <span class="circle">{{ icon("circle-check") }}</span>
+      <div class="title">No accounts are waiting</div>
+      <div class="text">We email you when someone signs up.</div>
+    </div>
   {% else %}
     <p class="muted">There are no accounts yet.</p>
   {% endif %}

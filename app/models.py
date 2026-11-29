@@ -85,7 +85,9 @@ class User(Base):
     approved_at: Mapped[datetime | None] = mapped_column(DateTime)
     approved_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"))
 
-    business_unit: Mapped[BusinessUnit | None] = relationship()
+    # lazy="joined": load the unit together with the person, so pages can always show it
+    # (even the error page, which is drawn after the database session has closed).
+    business_unit: Mapped[BusinessUnit | None] = relationship(lazy="joined")
 
     @property
     def unit_name(self) -> str:

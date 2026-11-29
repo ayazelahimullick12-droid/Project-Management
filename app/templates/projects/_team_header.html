@@ -1,0 +1,13 @@
+{# The heading of the Team and Activity log pages, with the switch between them (as in the prototype). #}
+<h1 class="page-title-sm">{{ "Team" if tab == "team" else "Activity log" }}</h1>
+<p class="muted" style="margin-top: 0.25rem; max-width: 40rem">
+  {% if tab == "team" %}
+    A project can start with one person. Add people here, or when a step needs them. Each team has at most one head and one deputy.
+  {% else %}
+    Every action in this project, newest first. Entries can't be changed or deleted.
+  {% endif %}
+</p>
+<nav class="segmented" style="margin: 1rem 0 1.25rem" aria-label="Team pages">
+  <a href="/projects/{{ project.id }}/team" {% if tab == "team" %}aria-current="page"{% endif %}>Team</a>
+  <a href="/projects/{{ project.id }}/activity" {% if tab == "activity" %}aria-current="page"{% endif %}>Activity log</a>
+</nav>

@@ -23,6 +23,7 @@ from app.database import get_db
 from app.models import AuditEntry, Project, ProjectMember, ProjectStatus, User, UserStatus
 from app.pages import flash, go_to, render
 from app.security import NotAllowed, current_user
+from app.todo import Task, tasks_in_project
 
 router = APIRouter(prefix="/projects")
 
@@ -58,19 +59,40 @@ def projects_for(db: Session, user: User, status: str) -> list[Project]:
 # List and create
 # ---------------------------------------------------------------------------
 
+def project_status(project: Project, my_tasks: list[Task]) -> dict:
+    """Where a project stands for this person, in one sentence (as in the prototype).
+    action=True shows it in magenta: it is this person's turn."""
+    if project.is_archived:
+        return {"text": "Archived · read-only", "action": False}
+    if my_tasks:
+        more = f" (and {len(my_tasks) - 1} more)" if len(my_tasks) > 1 else ""
+        return {"text": f"Your turn: {my_tasks[0].title}{more}", "action": True}
+    return {"text": NEXT_STEP_TEXT.get(project.current_step, ""), "action": False}
+
+
+# What the project is waiting for at each step, until each step is built.
+NEXT_STEP_TEXT = {
+    1: "Next: describe the request in Questions & facts.",
+}
+
+
 @router.get("")
 def projects_page(request: Request, db: Database, me: Me, show: str = "active"):
     status = ProjectStatus.ARCHIVED if show == "archived" else ProjectStatus.ACTIVE
+    projects = projects_for(db, me, status)
+    tasks = request.state.tasks
     return render(request, "projects/list.html", {
-        "projects": projects_for(db, me, status),
+        "section": "projects",
+        "projects": projects,
+        "statuses": {p.id: project_status(p, tasks_in_project(tasks, p)) for p in projects},
+        "archived_count": len(projects_for(db, me, ProjectStatus.ARCHIVED)),
         "show": show,
-        "steps": rules.PROJECT_STEPS,
     })
 
 
 @router.get("/new")
 def new_project_page(request: Request, me: Me):
-    return render(request, "projects/new.html", {"form": {}, "errors": {}})
+    return render(request, "projects/new.html", {"section": "projects", "form": {}, "errors": {}})
 
 
 @router.post("/new")
@@ -78,6 +100,7 @@ def create_project(request: Request, db: Database, me: Me, name: FormText = "", 
     name, description = name.strip(), description.strip()
     if not name:
         return render(request, "projects/new.html", {
+            "section": "projects",
             "form": {"name": name, "description": description},
             "errors": {"name": "Please give the project a name."},
         }, status_code=400)
@@ -112,11 +135,15 @@ def recent_activity(db: Session, project: Project, limit: int) -> list[AuditEntr
 def overview_page(request: Request, db: Database, me: Me, project_id: int):
     project = find_project(db, project_id)
     rules.check_can_view(project, me)
+    my_tasks = tasks_in_project(request.state.tasks, project)
     return render(request, "projects/overview.html", {
+        "section": "projects",
         "project": project,
         "tab": "overview",
-        "rules": rules,
-        "can_manage": rules.can_manage(project, me),
+        "my_role": rules.my_role(project, me),
+        "my_tasks": my_tasks,
+        "now_text": project_status(project, my_tasks)["text"],
+        "people_count": len({m.user_id for m in project.members} | {project.owner_id}),
         "is_owner": rules.is_owner(project, me),
         "activity": recent_activity(db, project, limit=8),
     })
@@ -127,6 +154,7 @@ def activity_page(request: Request, db: Database, me: Me, project_id: int):
     project = find_project(db, project_id)
     rules.check_can_view(project, me)
     return render(request, "projects/activity.html", {
+        "section": "projects",
         "project": project,
         "tab": "activity",
         "activity": recent_activity(db, project, limit=500),
@@ -145,9 +173,9 @@ def team_page(request: Request, db: Database, me: Me, project_id: int):
     # Everyone who could be added: active accounts.
     people = db.scalars(select(User).where(User.status == UserStatus.ACTIVE).order_by(User.full_name))
     return render(request, "projects/team.html", {
+        "section": "projects",
         "project": project,
         "tab": "team",
-        "rules": rules,
         "can_manage": rules.can_manage(project, me),
         "people": list(people),
         "in_several_teams": rules.people_in_several_teams(project),

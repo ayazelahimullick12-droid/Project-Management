@@ -1,80 +1,103 @@
 {#
-  The project's teams. The Owner and the PM (can_manage) see the buttons;
-  everyone else sees the list only.
+  The project's teams, as in the prototype's src/pages/TeamPage.tsx: one card per team,
+  an "Add" button on each card, and small icon buttons on each person
+  (crown = make head, person-tick = make deputy, shield = SQA tester, bin = remove).
+  Only the Owner and the PM (can_manage) see the buttons.
 #}
 {% extends "base.html" %}
+{% from "_macros.html" import avatar %}
 {% block title %}Team · {{ project.name }}{% endblock %}
 {% block content %}
-  {% include "projects/_project_tabs.html" %}
+  {% include "projects/_team_header.html" %}
 
-  <p>Project Owner: <strong>{{ project.owner.full_name }}</strong>
-     <span class="muted">({{ project.owner.job_line }})</span></p>
+  {% if not can_manage and not project.is_archived %}
+    <div class="note" style="margin-bottom: 1rem">The Project Owner ({{ project.owner.full_name }}) and the Project Manager add people.</div>
+  {% endif %}
 
   {% if in_several_teams %}
-    <div class="notice notice-error" role="status">
-      {% for person in in_several_teams %}{{ person.full_name }}{% if not loop.last %}, {% endif %}{% endfor %}
-      {{ "is" if in_several_teams|length == 1 else "are" }} in more than one team, so they could approve their own work.
+    <div class="note note-amber" style="margin-bottom: 1rem">
+      {{ icon("triangle-alert", "icon-sm") }}
+      <div>
+        {% for person in in_several_teams %}
+          <div><b>{{ person.full_name }}</b> is in more than one team. They approve more than once, and could approve their own work.</div>
+        {% endfor %}
+      </div>
     </div>
   {% endif %}
 
-  {% if can_manage %}
-    <form method="post" action="/projects/{{ project.id }}/team/add" class="card inline-form">
-      <label for="add-person">Add a person</label>
-      <select id="add-person" name="user_id" required>
-        <option value="">Choose a person…</option>
-        {% for person in people %}
-          <option value="{{ person.id }}">{{ person.full_name }} — {{ person.job_line }}</option>
-        {% endfor %}
-      </select>
-      <label for="add-team">to the</label>
-      <select id="add-team" name="team" required>
-        {% for key, name in rules.TEAMS.items() %}<option value="{{ key }}">{{ name }}</option>{% endfor %}
-      </select>
-      <button class="button" type="submit">Add</button>
-    </form>
-    <p class="muted">The first person added to a team becomes its head. Only people whose accounts the Admin approved appear in the list.</p>
-  {% endif %}
+  <p class="small muted" style="margin-bottom: 1rem">Project Owner: <b style="color: var(--ink)">{{ project.owner.full_name }}</b> · {{ project.owner.job_line }}</p>
 
-  {% for team, team_name in rules.TEAMS.items() %}
-    <section class="card">
-      <h2>{{ team_name }}</h2>
+  <div class="team-grid">
+    {% for team, team_name in rules.TEAMS.items() %}
       {% set members = rules.team_members(project, team) %}
-      {% if members %}
-        <ul class="member-list">
-          {% for member in members %}
-            <li>
-              <div>
-                <strong>{{ member.user.full_name }}</strong> · {{ rules.role_title(member) }}
-                <div class="muted">{{ member.user.job_line }}</div>
+      <section class="card card-big">
+        <header class="card-head">
+          <h2>{{ team_name }}</h2>
+          {% if can_manage %}
+            {# "Add": a small menu with the list of people #}
+            <details class="menu">
+              <summary class="button button-sm">{{ icon("plus", "icon-xs") }} Add</summary>
+              <div class="menu-panel" style="padding: 1rem; width: 22rem">
+                <form method="post" action="/projects/{{ project.id }}/team/add">
+                  <input type="hidden" name="team" value="{{ team }}">
+                  <label class="field">
+                    <span class="field-label">Add to the {{ team_name }}</span>
+                    <select class="input" name="user_id" required>
+                      <option value="">Choose a person…</option>
+                      {% for person in people %}
+                        <option value="{{ person.id }}">{{ person.full_name }} — {{ person.job_line }}</option>
+                      {% endfor %}
+                    </select>
+                    <span class="field-hint">{% if not members %}The first person added becomes the {{ rules.HEAD_TITLES[team] }}.{% else %}Only people whose accounts the Admin approved are listed.{% endif %}</span>
+                  </label>
+                  <button class="button button-primary button-wide" type="submit">Add</button>
+                </form>
               </div>
-              {% if can_manage %}
-                <div class="member-actions">
-                  {% set base = "/projects/" ~ project.id ~ "/team/" ~ member.id %}
-                  {% if not member.is_head %}
-                    <form method="post" action="{{ base }}/make-head"><button class="button button-small button-quiet">Make {{ rules.HEAD_TITLES[team] }}</button></form>
-                    {% if member.is_deputy %}
-                      <form method="post" action="{{ base }}/remove-deputy"><button class="button button-small button-quiet">No longer deputy</button></form>
-                    {% else %}
-                      <form method="post" action="{{ base }}/make-deputy"><button class="button button-small button-quiet">Make deputy</button></form>
-                    {% endif %}
-                  {% endif %}
-                  {% if team == 'tech' %}
-                    <form method="post" action="{{ base }}/sqa-tester"><button class="button button-small button-quiet">
-                      {{ "Untag SQA tester" if member.is_sqa_tester else "Tag as SQA tester" }}</button></form>
-                  {% endif %}
-                  {% if not (team == 'pm' and member.is_head) %}
-                    <form method="post" action="{{ base }}/remove"
-                          onsubmit="return confirm('Remove this person from the team?')">
-                      <button class="button button-small button-danger">Remove</button></form>
-                  {% endif %}
+            </details>
+          {% endif %}
+        </header>
+        <div class="card-body">
+          {% if not members %}
+            <p class="small muted">Nobody yet. The app asks for someone when a step needs this team.</p>
+          {% endif %}
+          <ul class="members">
+            {% for member in members %}
+              {% set base = "/projects/" ~ project.id ~ "/team/" ~ member.id %}
+              <li class="member">
+                {{ avatar(member.user, 28) }}
+                <div class="who">
+                  <div class="name">{{ member.user.full_name }}</div>
+                  <div class="role">{{ rules.role_title(member) }} · {{ member.user.designation }}</div>
                 </div>
-              {% endif %}
-            </li>
-          {% endfor %}
-        </ul>
-      {% else %}
-        <p class="muted">Nobody yet.</p>
-      {% endif %}
-    </section>
-  {% endfor %}
+                {% if can_manage %}
+                  <span class="tools">
+                    {% if not member.is_head %}
+                      <form class="inline" method="post" action="{{ base }}/make-head">
+                        <button class="icon-button" title="Make {{ rules.HEAD_TITLES[team] }}" aria-label="Make {{ member.user.full_name }} the {{ rules.HEAD_TITLES[team] }}">{{ icon("crown", "icon-sm") }}</button>
+                      </form>
+                      <form class="inline" method="post" action="{{ base }}/{{ 'remove-deputy' if member.is_deputy else 'make-deputy' }}">
+                        <button class="icon-button" title="{{ 'No longer deputy' if member.is_deputy else 'Make deputy' }}" aria-label="{{ 'Stop' if member.is_deputy else 'Make' }} {{ member.user.full_name }} {{ 'being ' if member.is_deputy }}the deputy">
+                          {{ icon("user-x" if member.is_deputy else "user-check", "icon-sm") }}</button>
+                      </form>
+                    {% endif %}
+                    {% if team == "tech" %}
+                      <form class="inline" method="post" action="{{ base }}/sqa-tester">
+                        <button class="icon-button" title="{{ 'Untag SQA tester' if member.is_sqa_tester else 'Tag as SQA tester' }}" aria-label="Switch the SQA tester tag for {{ member.user.full_name }}"
+                                {% if member.is_sqa_tester %}style="color: #6D28D9"{% endif %}>{{ icon("shield-check", "icon-sm") }}</button>
+                      </form>
+                    {% endif %}
+                    {% if not (team == "pm" and member.is_head) %}
+                      <form class="inline" method="post" action="{{ base }}/remove" onsubmit="return confirm('Remove this person from the team?')">
+                        <button class="icon-button danger" title="Remove" aria-label="Remove {{ member.user.full_name }}">{{ icon("trash-2", "icon-sm") }}</button>
+                      </form>
+                    {% endif %}
+                  </span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      </section>
+    {% endfor %}
+  </div>
 {% endblock %}

@@ -1,0 +1,43 @@
+{#
+  The frame of the sign-in pages (sign in, sign up, confirm email, passwords), copied from
+  the prototype's login page: the coloured background, the app's mark and name, a headline,
+  and a frosted card holding the form. Pages fill {% block card %}.
+#}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · BRAC Project Management</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css?v=2">  {# change v= after editing style.css, so browsers load the new one #}
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-inner">
+      <div class="auth-brand">
+        <img src="/static/favicon.svg" alt="">
+        <div>
+          <div class="app">Project Management</div>
+          <div class="unit">Microfinance Programme · Technology Unit</div>
+        </div>
+      </div>
+
+      {% block intro %}
+        <h1 class="auth-title">From a stakeholder’s request to <span class="grad">signed documents</span></h1>
+        <p class="auth-lead">AI agents gather the information and draft the Project Proposal, Charter, BRD and SRS. People review, comment, approve and sign. Then SQA and UAT test what was built.</p>
+      {% endblock %}
+
+      {% for item in take_flash_messages(request) %}
+        <div class="flash flash-{{ item.kind }}" role="status">
+          {{ icon("circle-check" if item.kind == "success" else "triangle-alert", "icon-sm") }} {{ item.message }}
+        </div>
+      {% endfor %}
+
+      <div class="auth-card">
+        {% block card %}{% endblock %}
+      </div>
+    </div>
+  </div>
+</body>
+</html>

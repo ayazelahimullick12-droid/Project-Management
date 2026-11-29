@@ -1,70 +1,126 @@
+{#
+  One project's overview: progress as one row of the six steps, then three columns:
+  your tasks, recent activity, and About. Copied from the prototype's src/simple/ProjectPage.tsx.
+#}
 {% extends "base.html" %}
+{% from "_macros.html" import avatar %}
 {% block title %}{{ project.name }}{% endblock %}
 {% block content %}
-  {% include "projects/_project_tabs.html" %}
+  <div class="stack" style="gap: 1.25rem">
+    <div class="overview-head">
+      <h1 class="page-title-sm">Overview</h1>
+      <span class="muted">Your role: {{ my_role }}</span>
+    </div>
 
-  {# The 7 steps, with the current one highlighted. #}
-  <ol class="steps" aria-label="Project steps">
-    {% for step in rules.PROJECT_STEPS %}
-      {% set number = loop.index %}
-      <li class="{% if number < project.current_step %}done{% elif number == project.current_step %}now{% endif %}"
-          {% if number == project.current_step %}aria-current="step"{% endif %}>
-        <span class="step-number">{{ number }}</span> {{ step }}
-      </li>
-    {% endfor %}
-  </ol>
+    {% if project.is_archived %}
+      <div class="card status-line">
+        <span class="done">{{ icon("circle-check", "icon-lg") }}</span>
+        <div>This project is archived. You can read everything, but nothing can be changed.</div>
+      </div>
+    {% endif %}
 
-  <div class="three-columns">
-    <section class="card">
-      <h2>About</h2>
-      <p>{{ project.description or "No description yet." }}</p>
-      <dl>
-        <dt>Owner</dt><dd>{{ project.owner.full_name }}</dd>
-        {% for team, head_title in rules.HEAD_TITLES.items() %}
-          {% set head = rules.team_head(project, team) %}
-          <dt>{{ head_title }}</dt><dd>{{ head.user.full_name if head else "Not chosen yet" }}</dd>
+    {# Progress: the six steps in one row, and what is happening now #}
+    <section class="card" style="padding: 1rem 1.25rem" aria-label="Progress">
+      <ol class="steps">
+        {% for name in rules.PROJECT_STEPS[:6] %}
+          {% set n = loop.index %}
+          {% set state = "done" if n < project.current_step else ("now" if n == project.current_step else "later") %}
+          <li class="{{ state }} {% if n - 1 < project.current_step and n > 1 %}after-done{% endif %}">
+            <span class="dot">{% if state == "done" %}{{ icon("check", "icon-sm") }}{% else %}{{ n }}{% endif %}</span>
+            <span class="name">{{ name }}</span>
+            <span class="sr-only">{{ state }}</span>
+          </li>
         {% endfor %}
-        <dt>Started</dt><dd>{{ project.created_at | local_time }}</dd>
-      </dl>
+      </ol>
+      {% if project.current_step <= 6 %}
+        <p class="steps-now">
+          <span class="now-tag">Now · {{ rules.PROJECT_STEPS[project.current_step - 1] }}</span>
+          {{ now_text }}
+        </p>
+      {% endif %}
     </section>
 
-    <section class="card">
-      <h2>Team</h2>
-      <p>{{ project.members|length }} {{ "place" if project.members|length == 1 else "places" }} filled across {{ rules.TEAMS|length }} teams.</p>
-      <a class="button button-quiet" href="/projects/{{ project.id }}/team">Open the team</a>
-    </section>
+    <div class="overview-grid">
+      {# Everything waiting for you in this project, each with its button #}
+      <section class="card card-pad" aria-label="Your tasks">
+        <h2 class="card-title">Your tasks {% if my_tasks %}<span class="muted" style="font-size: 1rem; font-weight: 400">{{ my_tasks|length }}</span>{% endif %}</h2>
+        {% if project.is_archived %}
+          <p class="muted">Nothing: the project is archived.</p>
+        {% elif my_tasks %}
+          <ul class="stack" style="list-style: none; margin: 0; padding: 0; gap: 0.5rem">
+            {% for task in my_tasks %}
+              <li>
+                <a class="task-link" href="{{ task.url }}">
+                  <span style="min-width: 0; flex: 1">
+                    <span style="display: block; font-weight: 500; line-height: 1.375">{{ task.title }}</span>
+                    <span class="small muted" style="display: block; margin-top: 0.125rem">Waiting {{ (task.since|ago).replace(" ago", "") }}</span>
+                  </span>
+                  <span class="button button-xs {% if loop.first %}button-primary{% endif %}">{{ task.button }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <div class="card status-line" style="font-size: 1rem">
+            <span class="muted">{{ icon("clock", "icon-lg") }}</span>
+            <div>Nothing for you to do right now.</div>
+          </div>
+        {% endif %}
+      </section>
 
-    <section class="card">
-      <h2>Recent activity</h2>
-      {% if activity %}
-        <ul class="activity">
-          {% for entry in activity %}
-            <li>{{ entry.action }}
-              <span class="muted">· {{ entry.actor.full_name if entry.actor else "The app" }}, {{ entry.at | local_time }}</span></li>
+      {# What happened lately (the full log is under More → Activity log) #}
+      <section class="card card-pad" aria-label="Recent activity">
+        <h2 class="card-title">Recent activity <a href="/projects/{{ project.id }}/activity">All</a></h2>
+        {% if activity %}
+          <ul class="activity">
+            {% for entry in activity %}
+              <li>
+                {% if entry.actor %}{{ avatar(entry.actor, 26) }}{% endif %}
+                <div class="what">
+                  <span style="font-weight: 500">{{ entry.actor.full_name if entry.actor else "The app" }}</span>
+                  <span class="muted">· {{ entry.action }}</span>
+                  {% if entry.details %}<div class="small muted">{{ entry.details }}</div>{% endif %}
+                </div>
+                <span class="when">{{ entry.at|ago }}</span>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted">Nothing yet.</p>
+        {% endif %}
+      </section>
+
+      {# About this project: what it is, who leads it and when it started #}
+      <section class="card card-pad" aria-label="About">
+        <h2 class="card-title">About <a href="/projects/{{ project.id }}/team">{{ icon("users", "icon-sm") }} Team ({{ people_count }})</a></h2>
+        <p class="muted" style="line-height: 1.625">{{ project.description or "No description yet." }}</p>
+        <dl class="facts">
+          <dt>Owner</dt>
+          <dd>{{ avatar(project.owner, 22) }} <span>{{ project.owner.full_name }}</span></dd>
+          {% for team, label in [("pm", "PM"), ("tech", "Tech head"), ("stakeholder", "Stakeholders"), ("sponsor", "Sponsor")] %}
+            {% set head = rules.team_head(project, team) %}
+            <dt>{{ label }}</dt>
+            <dd>{% if head %}{{ avatar(head.user, 22) }} <span>{{ head.user.full_name }}</span>{% else %}<span class="none">Not added yet</span>{% endif %}</dd>
           {% endfor %}
-        </ul>
-        <a href="/projects/{{ project.id }}/activity">See all activity</a>
-      {% else %}
-        <p class="muted">Nothing yet.</p>
-      {% endif %}
-    </section>
-  </div>
+          <dt>Started</dt>
+          <dd>{{ project.created_at|short_date }}</dd>
+        </dl>
 
-  {% if is_owner %}
-    <section class="card">
-      <h2>Archive</h2>
-      {% if project.is_archived %}
-        <p>This project was archived on {{ project.archived_at | local_time }}. Nobody can change it.</p>
-        <form method="post" action="/projects/{{ project.id }}/restore">
-          <button class="button button-quiet" type="submit">Restore the project</button>
-        </form>
-      {% else %}
-        <p class="muted">Archiving makes the project read-only. You can restore it later.</p>
-        <form method="post" action="/projects/{{ project.id }}/archive"
-              onsubmit="return confirm('Archive this project? It becomes read-only.')">
-          <button class="button button-danger" type="submit">Archive the project</button>
-        </form>
-      {% endif %}
-    </section>
-  {% endif %}
+        {% if is_owner %}
+          <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line)">
+            {% if project.is_archived %}
+              <form method="post" action="/projects/{{ project.id }}/restore">
+                <button class="button button-sm" type="submit">{{ icon("archive-restore", "icon-sm") }} Restore the project</button>
+              </form>
+            {% else %}
+              <form method="post" action="/projects/{{ project.id }}/archive"
+                    onsubmit="return confirm('Archive this project? It becomes read-only.')">
+                <button class="button button-sm button-danger" type="submit">{{ icon("archive", "icon-sm") }} Archive the project</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endif %}
+      </section>
+    </div>
+  </div>
 {% endblock %}

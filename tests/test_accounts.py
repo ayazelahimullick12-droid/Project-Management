@@ -16,7 +16,7 @@ def get_user(email):
 def test_first_admin_is_created_and_can_sign_in(client):
     response = sign_in(client, ADMIN_EMAIL, ADMIN_PASSWORD)
     assert response.status_code == 200  # followed the redirect to Home
-    assert "Hello, Admin" in response.text
+    assert ", Admin</h1>" in response.text
 
 
 def test_wrong_password_is_refused(client):
@@ -52,7 +52,7 @@ def test_full_sign_up_and_approval(client, capsys):
 
     # 5. Now they can sign in
     response = sign_in(client, "rokeya@example.com", "password-123")
-    assert "Hello, Rokeya Begum" in response.text
+    assert ", Rokeya</h1>" in response.text
 
 
 def test_sign_up_checks_the_fields(client):
@@ -124,4 +124,4 @@ def test_password_reset(client, capsys):
         "password": "new-password-9", "confirm_password": "new-password-9",
     })
     assert "Your password has been changed" in response.text
-    assert "Hello, Admin" in sign_in(client, ADMIN_EMAIL, "new-password-9").text
+    assert ", Admin</h1>" in sign_in(client, ADMIN_EMAIL, "new-password-9").text

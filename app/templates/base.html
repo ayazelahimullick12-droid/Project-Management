@@ -1,45 +1,95 @@
 {#
-  The frame around every page: the top bar, the messages, and the page itself.
-  Other templates start with {% extends "base.html" %} and fill {% block content %}.
+  The frame around every signed-in page, copied from the prototype's Simple view:
+    - the top bar: logo (home, with the To do count), Projects, and the avatar menu;
+    - inside a project, the bar also shows the project and its tabs (projects/_project_bar.html);
+    - then the page itself, in {% block content %}.
+  The sign-in pages use auth/_auth_base.html instead.
 #}
+{% from "_macros.html" import avatar %}
 <!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}{% endblock %} · BRAC Project Management</title>
-  <link rel="stylesheet" href="/static/style.css">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/style.css?v=2">  {# change v= after editing style.css, so browsers load the new one #}
 </head>
 <body>
   {% set me = request.state.user %}
+  {% set my_tasks = request.state.tasks or [] %}
 
   <header class="top-bar">
-    <a class="brand" href="/">
-      <img src="/static/brac-logo.png" alt="BRAC" width="98" height="32">
-      <span>Project Management</span>
-    </a>
+    <div class="top-bar-row">
+      <a class="home-link" href="/" title="Your To do{% if my_tasks %}: {{ my_tasks|length }} waiting for you{% endif %}">
+        <img src="/static/favicon.svg" alt="">
+        {% if my_tasks %}<span class="count">{{ my_tasks|length }}</span>{% endif %}
+        {% if not project %}<span class="app-name">Project Management</span>{% endif %}
+      </a>
 
-    {% if me %}
-      <nav class="main-nav" aria-label="Main">
-        <a href="/">Home</a>
-        <a href="/projects">Projects</a>
-        {% if me.is_admin %}<a href="/admin/accounts">Admin</a>{% endif %}
+      {% if project %}
+        <span class="bar-divider" style="margin: 0 0.25rem" aria-hidden="true"></span>
+        {% include "projects/_project_crumb.html" %}
+      {% else %}
+        <span class="bar-divider" aria-hidden="true"></span>
+      {% endif %}
+
+      <nav class="main-nav" aria-label="Main" {% if project %}style="margin-left: auto"{% endif %}>
+        <a href="/projects" {% if section == 'projects' %}aria-current="page"{% endif %}>{{ icon("folder-kanban") }} <span>Projects</span></a>
       </nav>
-      <div class="me">
-        <span class="me-name">{{ me.full_name }}</span>
-        <form method="post" action="/sign-out">
-          <button class="button button-quiet" type="submit">Sign out</button>
-        </form>
+
+      {% if me %}
+      <div class="top-bar-right" {% if project %}style="margin-left: 0"{% endif %}>
+        {# The avatar menu: who you are, Admin settings, Sign out #}
+        <details class="menu">
+          <summary class="avatar-button" aria-label="Your profile and settings">
+            {{ avatar(me, 38) }}
+            <span class="turn muted" style="display: inline-flex">{{ icon("chevron-down", "icon-sm") }}</span>
+          </summary>
+          <div class="menu-panel">
+            <div class="menu-section">
+              <div style="font-weight: 600">{{ me.full_name }}</div>
+              <div class="small muted">{{ me.job_line }}</div>
+            </div>
+            <div class="menu-items">
+              {% if me.is_admin %}
+                <a class="menu-item" href="/admin/accounts">{{ icon("settings") }} Admin settings</a>
+              {% endif %}
+              <form method="post" action="/sign-out">
+                <button class="menu-item" type="submit">{{ icon("log-out") }} Sign out</button>
+              </form>
+            </div>
+          </div>
+        </details>
       </div>
-    {% endif %}
+      {% endif %}
+    </div>
+
+    {# On narrow screens the main places move to their own row, as in the prototype #}
+    <nav class="main-nav-row" aria-label="Main">
+      <a href="/projects" {% if section == 'projects' %}aria-current="page"{% endif %}>{{ icon("folder-kanban") }} <span>Projects</span></a>
+    </nav>
+
+    {% if project %}{% include "projects/_project_tabs.html" %}{% endif %}
   </header>
 
   <main class="page">
     {% for item in take_flash_messages(request) %}
-      <div class="notice notice-{{ item.kind }}" role="status">{{ item.message }}</div>
+      <div class="flash flash-{{ item.kind }}" role="status">
+        {{ icon("circle-check" if item.kind == "success" else "triangle-alert", "icon-sm") }} {{ item.message }}
+      </div>
     {% endfor %}
 
     {% block content %}{% endblock %}
   </main>
+
+  <script>
+    // Close an open menu when you click somewhere else.
+    document.addEventListener("click", function (event) {
+      document.querySelectorAll("details.menu[open]").forEach(function (menu) {
+        if (!menu.contains(event.target)) menu.removeAttribute("open");
+      });
+    });
+  </script>
 </body>
 </html>

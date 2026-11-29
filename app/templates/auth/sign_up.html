@@ -3,25 +3,30 @@
   form   = what the person typed before (shown again if something was wrong)
   errors = one message per field that was wrong
 #}
-{% extends "base.html" %}
+{% extends "auth/_auth_base.html" %}
+{% from "_macros.html" import field_error %}
 {% block title %}Create an account{% endblock %}
-{% block content %}
-  <div class="card narrow">
-    <h1>Create an account</h1>
-    <p class="muted">After you confirm your email, the Admin approves your account. Then you can sign in.</p>
+{% block intro %}
+  <h1 class="auth-title">Create an <span class="grad">account</span></h1>
+  <p class="auth-lead">After you confirm your email, the Admin approves your account. Then you can sign in.</p>
+{% endblock %}
+{% block card %}
+  <form method="post" action="/sign-up">
+    <label class="field">
+      <span class="field-label">Full name</span>
+      <input class="input" name="full_name" value="{{ form.full_name or '' }}" autocomplete="name" required>
+      {{ field_error(errors, "full_name") }}
+    </label>
 
-    <form method="post" action="/sign-up">
-      <label for="full_name">Full name</label>
-      <input id="full_name" name="full_name" value="{{ form.full_name or '' }}" autocomplete="name" required>
-      {% if errors.full_name %}<p class="field-error">{{ errors.full_name }}</p>{% endif %}
+    <label class="field">
+      <span class="field-label">Designation</span>
+      <input class="input" name="designation" value="{{ form.designation or '' }}" placeholder="e.g. Product Analyst" required>
+      {{ field_error(errors, "designation") }}
+    </label>
 
-      <label for="designation">Designation</label>
-      <input id="designation" name="designation" value="{{ form.designation or '' }}"
-             placeholder="e.g. Product Analyst" required>
-      {% if errors.designation %}<p class="field-error">{{ errors.designation }}</p>{% endif %}
-
-      <label for="business_unit">Business unit</label>
-      <select id="business_unit" name="business_unit" required
+    <label class="field">
+      <span class="field-label">Business unit</span>
+      <select class="input" name="business_unit" required
               onchange="document.getElementById('other-unit').hidden = (this.value !== 'other')">
         <option value="">Choose your unit…</option>
         {% for unit in units %}
@@ -29,26 +34,32 @@
         {% endfor %}
         <option value="other" {% if form.business_unit == 'other' %}selected{% endif %}>Other (not in the list)</option>
       </select>
-      <div id="other-unit" {% if form.business_unit != 'other' %}hidden{% endif %}>
-        <label for="business_unit_other">Name of your unit</label>
-        <input id="business_unit_other" name="business_unit_other" value="{{ form.business_unit_other or '' }}">
-      </div>
-      {% if errors.business_unit %}<p class="field-error">{{ errors.business_unit }}</p>{% endif %}
+      {{ field_error(errors, "business_unit") }}
+    </label>
+    <label class="field" id="other-unit" {% if form.business_unit != 'other' %}hidden{% endif %}>
+      <span class="field-label">Name of your unit</span>
+      <input class="input" name="business_unit_other" value="{{ form.business_unit_other or '' }}">
+    </label>
 
-      <label for="email">Email</label>
-      <input id="email" name="email" type="email" value="{{ form.email or '' }}" autocomplete="email" required>
-      {% if errors.email %}<p class="field-error">{{ errors.email }}</p>{% endif %}
+    <label class="field">
+      <span class="field-label">Email</span>
+      <input class="input" name="email" type="email" value="{{ form.email or '' }}" placeholder="name@brac.net" autocomplete="email" required>
+      {{ field_error(errors, "email") }}
+    </label>
 
-      <label for="password">Password <span class="hint">(at least 8 characters)</span></label>
-      <input id="password" name="password" type="password" autocomplete="new-password" required>
+    <label class="field">
+      <span class="field-label">Password</span>
+      <input class="input" name="password" type="password" autocomplete="new-password" required>
+      <span class="field-hint">At least 8 characters.</span>
+    </label>
+    <label class="field">
+      <span class="field-label">Type the password again</span>
+      <input class="input" name="confirm_password" type="password" autocomplete="new-password" required>
+      {{ field_error(errors, "password") }}
+    </label>
 
-      <label for="confirm_password">Type the password again</label>
-      <input id="confirm_password" name="confirm_password" type="password" autocomplete="new-password" required>
-      {% if errors.password %}<p class="field-error">{{ errors.password }}</p>{% endif %}
+    <button class="button button-hero" type="submit">Create account</button>
+  </form>
 
-      <button class="button button-wide" type="submit">Create account</button>
-    </form>
-
-    <p class="form-links">Already have an account? <a href="/sign-in">Sign in</a></p>
-  </div>
+  <p class="auth-links">Already have an account? <a href="/sign-in">Sign in</a></p>
 {% endblock %}

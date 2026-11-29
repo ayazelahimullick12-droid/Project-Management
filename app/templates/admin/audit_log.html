@@ -4,12 +4,12 @@
   {% set admin_tab = 'audit' %}
   {% include "admin/_admin_tabs.html" %}
 
-  <p class="muted">Every action in the app, newest first. Entries can't be changed or deleted.</p>
+  <p class="muted" style="margin-bottom: 1rem">Every action in the app, newest first. Entries can't be changed or deleted.</p>
   {% set show_project = true %}
   {% include "_audit_table.html" %}
 
-  <nav class="pager">
-    {% if page > 1 %}<a class="button button-quiet" href="?page={{ page - 1 }}">← Newer</a>{% endif %}
-    {% if has_next_page %}<a class="button button-quiet" href="?page={{ page + 1 }}">Older →</a>{% endif %}
+  <nav class="row-wrap" style="margin-top: 1rem">
+    {% if page > 1 %}<a class="button button-sm" href="?page={{ page - 1 }}">← Newer</a>{% endif %}
+    {% if has_next_page %}<a class="button button-sm" href="?page={{ page + 1 }}">Older →</a>{% endif %}
   </nav>
 {% endblock %}

@@ -1,21 +1,58 @@
+{#
+  Projects: the projects you are part of, each with your role, its step and one status sentence.
+  Copied from the prototype's src/simple/ProjectsPage.tsx.
+#}
 {% extends "base.html" %}
+{% from "_macros.html" import project_icon, step_bar %}
 {% block title %}Projects{% endblock %}
 {% block content %}
-  <div class="section-head">
-    <h1>Projects</h1>
-    <a class="button" href="/projects/new">Start a project</a>
+  {% set me = request.state.user %}
+  <div class="page-wide">
+    <h1 class="page-title">{{ "Archived projects" if show == "archived" else "Projects" }}</h1>
+    <p class="subtitle">{{ "Archived projects are read-only." if show == "archived" else "The projects you are part of." }}</p>
+
+    <div class="page-body">
+      {% if projects %}
+        <div class="card list-card">
+          <div class="list-head cols-projects">
+            <span>Project</span><span>Progress</span><span>Status</span><span></span>
+          </div>
+          <ul class="list-rows">
+            {% for project in projects %}
+              <li>
+                <a class="list-row cols-projects" href="/projects/{{ project.id }}" style="gap: 0.75rem 1.25rem">
+                  <span class="with-icon">
+                    {{ project_icon(project, 36) }}
+                    <span style="min-width: 0">
+                      <span class="title strong">{{ project.name }}</span>
+                      <span class="sub">Your role: {{ rules.my_role(project, me) }}</span>
+                    </span>
+                  </span>
+                  {{ step_bar(project, rules) }}
+                  {% set status = statuses[project.id] %}
+                  <span class="status-text {% if status.action %}action{% endif %}">{{ status.text }}</span>
+                  <span class="chevron">{{ icon("chevron-right") }}</span>
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% elif show == "archived" %}
+        <p class="subtitle" style="margin: 0">No archived projects.</p>
+      {% else %}
+        <p class="subtitle" style="margin: 0">You are not part of any active project yet.</p>
+      {% endif %}
+
+      <div class="row-wrap">
+        {% if show == "archived" %}
+          <a class="button button-lg" href="/projects">{{ icon("arrow-left") }} Active projects</a>
+        {% else %}
+          <a class="button button-lg" href="/projects/new">{{ icon("plus") }} Start a new project</a>
+          {% if archived_count %}
+            <a class="button button-lg button-ghost" href="/projects?show=archived">{{ icon("archive") }} Archived ({{ archived_count }})</a>
+          {% endif %}
+        {% endif %}
+      </div>
+    </div>
   </div>
-
-  <nav class="filter" aria-label="Which projects">
-    <a href="/projects?show=active" {% if show != 'archived' %}aria-current="page"{% endif %}>Active</a>
-    <a href="/projects?show=archived" {% if show == 'archived' %}aria-current="page"{% endif %}>Archived</a>
-  </nav>
-
-  {% if projects %}
-    {% include "projects/_project_cards.html" %}
-  {% elif show == 'archived' %}
-    <p class="muted">No archived projects.</p>
-  {% else %}
-    <p class="muted">You are not in any project yet.</p>
-  {% endif %}
 {% endblock %}

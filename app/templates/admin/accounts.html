@@ -31,7 +31,7 @@
               <span>{{ account.unit_name }}
                 {% if account.business_unit_other %}<span class="badge badge-amber">not on the list</span>{% endif %}</span>
               <span>
-                {% set tone = {"active": "badge-green", "pending_approval": "badge-amber", "email_unverified": "", "rejected": "badge-red", "deactivated": "badge-red"}[account.status] %}
+                {% set tone = {"active": "badge-green", "pending_approval": "badge-amber", "rejected": "badge-red", "deactivated": "badge-red"}[account.status] %}
                 <span class="badge {{ tone }}">{{ account.status_label }}</span>
               </span>
               <span>{% if account.status == 'pending_approval' %}{{ wait_label(account.created_at) }}{% else %}<span class="small muted">{{ account.created_at|short_date }}</span>{% endif %}</span>
@@ -44,7 +44,7 @@
     <div class="card empty">
       <span class="circle">{{ icon("circle-check") }}</span>
       <div class="title">No accounts are waiting</div>
-      <div class="text">We email you when someone signs up.</div>
+      <div class="text">New sign-ups appear here and in your To do.</div>
     </div>
   {% else %}
     <p class="muted">There are no accounts yet.</p>

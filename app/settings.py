@@ -31,7 +31,7 @@ def read_yes_no(name: str, default: str = "false") -> bool:
 
 APP_NAME = "BRAC Project Management"
 
-# The address people type to open the app. Used in links inside emails.
+# The address people type to open the app.
 SITE_URL = read("SITE_URL", "http://localhost:8000").rstrip("/")
 
 # A long random text used to sign the sign-in cookie.
@@ -61,10 +61,5 @@ FIRST_ADMIN_NAME = read("FIRST_ADMIN_NAME", "Admin")
 FIRST_ADMIN_EMAIL = read("FIRST_ADMIN_EMAIL").lower()
 FIRST_ADMIN_PASSWORD = read("FIRST_ADMIN_PASSWORD")
 
-# Email, the Gemini keys and the other settings are NOT here: the Admin sets them
-# on the Admin → Settings page (see app/app_settings.py).
-#
-# The one exception: how emails are sent until the Admin chooses.
-#   console = print them in the terminal (good on your computer)
-#   off     = don't send (the Admin sets up email after the first sign-in)
-DEFAULT_EMAIL_METHOD = read("EMAIL_METHOD", "off").lower()
+# The Gemini keys and other settings are NOT here: the Admin sets them on the
+# Admin → Settings page (see app/app_settings.py). The app sends no emails.

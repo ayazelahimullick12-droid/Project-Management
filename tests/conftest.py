@@ -6,7 +6,6 @@ Each test gets a brand-new empty database, an Admin account, and a "browser"
 """
 
 import os
-import re
 import sys
 from pathlib import Path
 
@@ -19,7 +18,6 @@ os.environ.update({
     "DATABASE_URL": f"sqlite:///{TEST_DB}",
     "FIRST_ADMIN_EMAIL": "admin@example.com",
     "FIRST_ADMIN_PASSWORD": "admin-password-1",
-    "EMAIL_METHOD": "console",
     "HTTPS_ONLY_COOKIES": "false",
 })
 sys.path.insert(0, str(Path(__file__).parent.parent))
@@ -40,13 +38,6 @@ def client():
         yield test_client
 
 
-def last_emailed_code(captured_output: str) -> str:
-    """Emails are printed (EMAIL_METHOD=console). Find the newest 6-digit code."""
-    codes = re.findall(r"code is: (\d{6})", captured_output)
-    assert codes, "no code was emailed"
-    return codes[-1]
-
-
 def sign_in(client, email, password):
     return client.post("/sign-in", data={"email": email, "password": password})
 
@@ -60,3 +51,15 @@ def sign_up(client, email, full_name="Rokeya Begum", unit="1"):
         "password": "password-123",
         "confirm_password": "password-123",
     })
+
+
+def approve(client, email):
+    """The Admin approves a waiting account (signs in as Admin, then out again)."""
+    from app.database import SessionLocal
+    from app.models import User
+    with SessionLocal() as db:
+        user_id = db.query(User).filter_by(email=email).one().id
+    sign_in(client, ADMIN_EMAIL, ADMIN_PASSWORD)
+    client.post(f"/admin/accounts/{user_id}/approve")
+    client.post("/sign-out")
+    return user_id

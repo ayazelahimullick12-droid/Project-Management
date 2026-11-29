@@ -8,18 +8,9 @@
 {% block title %}Create an account{% endblock %}
 {% block intro %}
   <h1 class="auth-title">Create an <span class="grad">account</span></h1>
-  <p class="auth-lead">After you confirm your email, the Admin approves your account. Then you can sign in.</p>
+  <p class="auth-lead">The Admin checks your details and approves your account. Then you can sign in.</p>
 {% endblock %}
 {% block card %}
-  {% if email_problem %}
-    {# The code we email at sign-up could not be sent yet #}
-    <div class="empty" style="padding: 1.5rem 0.5rem">
-      <span class="circle" style="background: var(--amber-bg); color: var(--amber-text)">{{ icon("mail") }}</span>
-      <div class="title">Sign-up opens soon</div>
-      <div class="text">The Admin has not set up email yet, so we can't send you a code. Please try again later.</div>
-      <a class="button" href="/sign-in" style="margin-top: 1.5rem">Go to Sign in</a>
-    </div>
-  {% else %}
   <form method="post" action="/sign-up">
     <label class="field">
       <span class="field-label">Full name</span>
@@ -71,5 +62,4 @@
   </form>
 
   <p class="auth-links">Already have an account? <a href="/sign-in">Sign in</a></p>
-  {% endif %}
 {% endblock %}

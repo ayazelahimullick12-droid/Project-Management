@@ -7,7 +7,6 @@ SQLAlchemy creates the tables from these classes (see app/first_start.py).
 Tables in this file:
     BusinessUnit   - BRAC departments, managed by the Admin
     User           - everyone who has an account
-    EmailCode      - 6-digit codes we email (email check, password reset)
     Project        - one project
     ProjectMember  - who is in which team of a project
     AuditEntry     - the record of every action (activity log / audit log)
@@ -48,14 +47,12 @@ class BusinessUnit(Base):
 class UserStatus:
     """The stages an account goes through. Only ACTIVE people can sign in."""
 
-    EMAIL_UNVERIFIED = "email_unverified"  # signed up, has not typed the emailed code yet
-    PENDING_APPROVAL = "pending_approval"  # email confirmed, waiting for the Admin
+    PENDING_APPROVAL = "pending_approval"  # signed up, waiting for the Admin
     ACTIVE = "active"                      # approved by the Admin
     REJECTED = "rejected"                  # the Admin said no
     DEACTIVATED = "deactivated"            # was active, switched off by the Admin
 
     LABELS = {
-        EMAIL_UNVERIFIED: "Email not confirmed",
         PENDING_APPROVAL: "Waiting for approval",
         ACTIVE: "Active",
         REJECTED: "Rejected",
@@ -77,7 +74,7 @@ class User(Base):
     # ...or, if their unit was missing, what they typed under "Other".
     business_unit_other: Mapped[str] = mapped_column(String(150), default="")
 
-    status: Mapped[str] = mapped_column(String(30), default=UserStatus.EMAIL_UNVERIFIED)
+    status: Mapped[str] = mapped_column(String(30), default=UserStatus.PENDING_APPROVAL)
     is_admin: Mapped[bool] = mapped_column(default=False)
     rejection_reason: Mapped[str] = mapped_column(Text, default="")
 
@@ -104,24 +101,6 @@ class User(Base):
     @property
     def status_label(self) -> str:
         return UserStatus.LABELS.get(self.status, self.status)
-
-
-class EmailCode(Base):
-    """A 6-digit code we emailed to someone.
-
-    purpose is "verify_email" or "reset_password" (later also "sign_document").
-    Only a fingerprint (hash) of the code is saved, never the code itself.
-    """
-
-    __tablename__ = "email_codes"
-
-    id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
-    purpose: Mapped[str] = mapped_column(String(30))
-    code_hash: Mapped[str] = mapped_column(String(64))
-    expires_at: Mapped[datetime] = mapped_column(DateTime)
-    tries: Mapped[int] = mapped_column(default=0)  # wrong guesses so far
-    used: Mapped[bool] = mapped_column(default=False)
 
 
 # ---------------------------------------------------------------------------
@@ -183,11 +162,11 @@ class ProjectMember(Base):
 
 
 # ---------------------------------------------------------------------------
-# Settings the Admin changes in the app (email, Gemini keys...)
+# Settings the Admin changes in the app (the Gemini keys...)
 # ---------------------------------------------------------------------------
 
 class Setting(Base):
-    """One setting, e.g. key="email_method", value="brevo".
+    """One setting, e.g. key="gemini_model", value="gemini-2.5-flash".
 
     The list of settings, their labels and defaults is in app/app_settings.py.
     Secret values (API keys, passwords) are saved locked (app/secret_box.py).

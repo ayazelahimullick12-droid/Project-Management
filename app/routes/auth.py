@@ -1,11 +1,14 @@
 """
-Sign up, confirm email, sign in, sign out, and forgotten passwords.
+Sign up, sign in, sign out, and changing your own password.
 
 How a new account becomes usable:
-    1. The person signs up              -> status "email_unverified"
-    2. They type the code we emailed    -> status "pending_approval"
-    3. The Admin approves them          -> status "active"   (see routes/admin.py)
-Only "active" people can sign in.
+    1. The person signs up            -> status "pending_approval"
+    2. The Admin approves them        -> status "active"   (see routes/admin.py)
+Only "active" people can sign in. The app sends no emails: people see whether they
+are approved when they try to sign in, and the Admin sees new accounts in their To do.
+
+A forgotten password is reset by the Admin (Admin → Accounts → the person →
+Set a new password). Signed-in people can change their own password.
 """
 
 from typing import Annotated
@@ -14,18 +17,18 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app import app_settings, settings
 from app.audit import record
 from app.database import get_db
-from app.email_codes import RESET_PASSWORD, VERIFY_EMAIL, create_code, use_code
-from app.email_sender import send_email
 from app.models import BusinessUnit, User, UserStatus
 from app.pages import flash, go_to, render
-from app.security import check_new_password, hash_password, password_matches, sign_in, sign_out
+from app.security import (
+    check_new_password, current_user, hash_password, password_matches, sign_in, sign_out,
+)
 
 router = APIRouter()
 
 Database = Annotated[Session, Depends(get_db)]
+Me = Annotated[User, Depends(current_user)]
 FormText = Annotated[str, Form()]
 
 
@@ -46,7 +49,6 @@ def find_user_by_email(db: Session, email: str) -> User | None:
 def sign_up_page(request: Request, db: Database):
     return render(request, "auth/sign_up.html", {
         "units": active_business_units(db), "form": {}, "errors": {},
-        "email_problem": app_settings.email_problem(db),
     })
 
 
@@ -62,10 +64,6 @@ def sign_up(
     password: FormText = "",
     confirm_password: FormText = "",
 ):
-    # Nobody can sign up until the Admin has set up email: the code could not be sent.
-    if app_settings.email_problem(db):
-        return go_to("/sign-up")
-
     full_name = full_name.strip()
     designation = designation.strip()
     email = email.strip().lower()
@@ -112,99 +110,13 @@ def sign_up(
         business_unit_id=unit_id,
         business_unit_other="" if unit_id else business_unit_other,
         password_hash=hash_password(password),
+        status=UserStatus.PENDING_APPROVAL,
     )
     db.add(user)
     db.flush()
     record(db, "Signed up", actor=user)
     db.commit()
-
-    send_email_check_code(db, user)
-    request.session["verify_user_id"] = user.id
-    return go_to("/verify-email")
-
-
-# ---------------------------------------------------------------------------
-# Confirm email
-# ---------------------------------------------------------------------------
-
-def send_email_check_code(db: Session, user: User) -> bool:
-    code = create_code(db, user, VERIFY_EMAIL)
-    db.commit()
-    return send_email(
-        user.email,
-        "Your code for BRAC Project Management",
-        f"Hello {user.full_name},\n\n"
-        f"Your code is: {code}\n\n"
-        f"Type it on the 'Confirm your email' page. "
-        f"It works for {app_settings.get_number(db, 'email_code_minutes')} minutes.\n\n"
-        f"If you did not sign up, you can ignore this email.",
-    )
-
-
-def user_being_verified(request: Request, db: Session) -> User | None:
-    """The person who just signed up (or tried to sign in) and must confirm their email."""
-    user_id = request.session.get("verify_user_id")
-    user = db.get(User, user_id) if user_id else None
-    if user and user.status == UserStatus.EMAIL_UNVERIFIED:
-        return user
-    return None
-
-
-@router.get("/verify-email")
-def verify_email_page(request: Request, db: Database):
-    user = user_being_verified(request, db)
-    if user is None:
-        return go_to("/sign-in")
-    return render(request, "auth/verify_email.html", {"email": user.email, "error": ""})
-
-
-@router.post("/verify-email")
-def verify_email(request: Request, db: Database, code: FormText = ""):
-    user = user_being_verified(request, db)
-    if user is None:
-        return go_to("/sign-in")
-
-    if not use_code(db, user, VERIFY_EMAIL, code):
-        db.commit()  # saves the wrong-guess count
-        return render(request, "auth/verify_email.html", {
-            "email": user.email,
-            "error": "That code is not right, or it has expired. Check the email, or send a new code.",
-        }, status_code=400)
-
-    user.status = UserStatus.PENDING_APPROVAL
-    record(db, "Confirmed their email", actor=user)
-    db.commit()
-
-    tell_admins_about_new_account(db, user)
-    request.session.pop("verify_user_id", None)
     return go_to("/waiting-for-approval")
-
-
-@router.post("/verify-email/send-again")
-def send_code_again(request: Request, db: Database):
-    user = user_being_verified(request, db)
-    if user is None:
-        return go_to("/sign-in")
-    if send_email_check_code(db, user):
-        flash(request, f"We sent a new code to {user.email}.")
-    else:
-        flash(request, "We couldn't send the email. Please try again in a few minutes.", "error")
-    return go_to("/verify-email")
-
-
-def tell_admins_about_new_account(db: Session, user: User) -> None:
-    admins = db.scalars(
-        select(User).where(User.is_admin.is_(True)).where(User.status == UserStatus.ACTIVE)
-    )
-    for admin in admins:
-        send_email(
-            admin.email,
-            f"New account waiting for approval: {user.full_name}",
-            f"{user.full_name} ({user.designation}, {user.unit_name}) signed up "
-            f"with {user.email}.\n\n"
-            f"Approve or reject the account here:\n"
-            f"{settings.SITE_URL}/admin/accounts/{user.id}",
-        )
 
 
 @router.get("/waiting-for-approval")
@@ -233,11 +145,6 @@ def sign_in_submit(request: Request, db: Database, email: FormText = "", passwor
     if user is None or not password_matches(password, user.password_hash):
         return show_error("The email or password is not right.")
 
-    if user.status == UserStatus.EMAIL_UNVERIFIED:
-        request.session["verify_user_id"] = user.id
-        send_email_check_code(db, user)
-        flash(request, "Please confirm your email first. We sent you a new code.")
-        return go_to("/verify-email")
     if user.status == UserStatus.PENDING_APPROVAL:
         return go_to("/waiting-for-approval")
     if user.status == UserStatus.REJECTED:
@@ -259,83 +166,40 @@ def sign_out_submit(request: Request):
     return go_to("/sign-in")
 
 
-# ---------------------------------------------------------------------------
-# Forgotten password
-# ---------------------------------------------------------------------------
-
 @router.get("/forgot-password")
 def forgot_password_page(request: Request):
     return render(request, "auth/forgot_password.html")
 
 
-@router.post("/forgot-password")
-def forgot_password(request: Request, db: Database, email: FormText = ""):
-    user = find_user_by_email(db, email)
-    if user and user.status == UserStatus.ACTIVE:
-        send_reset_code(db, user)
+# ---------------------------------------------------------------------------
+# Change your own password (signed in)
+# ---------------------------------------------------------------------------
 
-    # We say the same thing whether or not the account exists.
-    request.session["reset_email"] = email.strip().lower()
-    flash(request, "If there is an active account with that email, we sent it a code.")
-    return go_to("/reset-password")
+@router.get("/my-password")
+def my_password_page(request: Request, me: Me):
+    return render(request, "auth/my_password.html", {"errors": {}})
 
 
-def send_reset_code(db: Session, user: User) -> bool:
-    """Also used by the Admin's "Send a password reset code" button."""
-    code = create_code(db, user, RESET_PASSWORD)
-    db.commit()
-    return send_email(
-        user.email,
-        "Reset your BRAC Project Management password",
-        f"Hello {user.full_name},\n\n"
-        f"Your password reset code is: {code}\n\n"
-        f"Open {settings.SITE_URL}/reset-password and type it there. "
-        f"It works for {app_settings.get_number(db, 'email_code_minutes')} minutes.\n\n"
-        f"If you did not ask for this, you can ignore this email.",
-    )
-
-
-@router.get("/reset-password")
-def reset_password_page(request: Request):
-    return render(request, "auth/reset_password.html", {
-        "email": request.session.get("reset_email", ""), "errors": {},
-    })
-
-
-@router.post("/reset-password")
-def reset_password(
+@router.post("/my-password")
+def change_my_password(
     request: Request,
     db: Database,
-    email: FormText = "",
-    code: FormText = "",
+    me: Me,
+    current_password: FormText = "",
     password: FormText = "",
     confirm_password: FormText = "",
 ):
     errors = {}
+    if not password_matches(current_password, me.password_hash):
+        errors["current_password"] = "Your current password is not right."
     password_problem = check_new_password(password, confirm_password)
     if password_problem:
         errors["password"] = password_problem
-
-    user = find_user_by_email(db, email)
-    code_is_right = (
-        not errors
-        and user is not None
-        and user.status == UserStatus.ACTIVE
-        and use_code(db, user, RESET_PASSWORD, code)
-    )
-    db.commit()  # saves the wrong-guess count
-    if not errors and not code_is_right:
-        errors["code"] = "That code is not right, or it has expired."
-
     if errors:
-        return render(request, "auth/reset_password.html", {
-            "email": email, "errors": errors,
-        }, status_code=400)
+        return render(request, "auth/my_password.html", {"errors": errors}, status_code=400)
 
-    user.password_hash = hash_password(password)
-    record(db, "Reset their password", actor=user)
+    me.password_hash = hash_password(password)
+    record(db, "Changed their password", actor=me)
     db.commit()
-
-    request.session.pop("reset_email", None)
-    flash(request, "Your password has been changed. Please sign in.")
-    return go_to("/sign-in")
+    flash(request, "Your password has been changed.")
+    return go_to("/")

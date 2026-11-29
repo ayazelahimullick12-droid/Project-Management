@@ -55,6 +55,7 @@
               {% if me.is_admin %}
                 <a class="menu-item" href="/admin/accounts">{{ icon("settings") }} Admin settings</a>
               {% endif %}
+              <a class="menu-item" href="/my-password">{{ icon("key-round") }} Change password</a>
               <form method="post" action="/sign-out">
                 <button class="menu-item" type="submit">{{ icon("log-out") }} Sign out</button>
               </form>

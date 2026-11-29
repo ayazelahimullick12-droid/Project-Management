@@ -1,5 +1,5 @@
 {#
-  Admin → Settings: email, the Gemini keys and the code lifetime.
+  Admin → Settings: the Gemini model and keys.
   The fields come from SETTINGS in app/app_settings.py, so a new setting added there
   appears here by itself.
     values = the current value of each non-secret setting
@@ -12,20 +12,6 @@
   {% set admin_tab = 'settings' %}
   {% include "admin/_admin_tabs.html" %}
 
-  {# Email status, with the test button #}
-  <section class="card status-line" style="margin-bottom: 1.25rem; font-size: 1rem; align-items: center">
-    {% if email_problem %}
-      <span style="color: var(--amber-text)">{{ icon("triangle-alert", "icon-lg") }}</span>
-      <div style="flex: 1"><b>Email is not working yet.</b> {{ email_problem }} Until it works, nobody can sign up.</div>
-    {% else %}
-      <span style="color: var(--leaf)">{{ icon("circle-check", "icon-lg") }}</span>
-      <div style="flex: 1"><b>Email is set up.</b> Send yourself a test email to check it works.</div>
-      <form method="post" action="/admin/settings/test-email">
-        <button class="button button-sm" type="submit">{{ icon("mail", "icon-sm") }} Send a test email</button>
-      </form>
-    {% endif %}
-  </section>
-
   <form method="post" action="/admin/settings" class="stack" style="gap: 1.25rem">
     {% for group in groups %}
       <section class="card card-pad page-narrow" style="max-width: none">
@@ -35,13 +21,11 @@
         {% endif %}
 
         {% for info in settings if info.group == group %}
-          {# Brevo fields show only for Brevo, SMTP fields only for SMTP (see the script below) #}
-          {% set method = "brevo" if info.key.startswith("brevo_") else ("smtp" if info.key.startswith("smtp_") else "") %}
-          <label class="field" {% if method %}data-method="{{ method }}"{% endif %}>
+          <label class="field">
             <span class="field-label">{{ info.label }}</span>
 
             {% if info.kind == "choice" %}
-              <select class="input" name="{{ info.key }}" {% if info.key == "email_method" %}id="email-method"{% endif %}>
+              <select class="input" name="{{ info.key }}">
                 {% for value, label in info.choices.items() %}
                   <option value="{{ value }}" {% if values[info.key] == value %}selected{% endif %}>{{ label }}</option>
                 {% endfor %}
@@ -58,7 +42,7 @@
             {{ field_error(errors, info.key) }}
           </label>
           {% if info.secret and hints[info.key] %}
-            <label class="checkbox" {% if method %}data-method="{{ method }}"{% endif %} style="margin-top: -0.5rem">
+            <label class="checkbox" style="margin-top: -0.5rem">
               <input type="checkbox" name="remove_{{ info.key }}" value="yes"> Remove the saved {{ info.label|lower }}
             </label>
           {% endif %}
@@ -71,15 +55,4 @@
     </div>
   </form>
 
-  <script>
-    // Show only the fields for the chosen email method.
-    var methodBox = document.getElementById("email-method");
-    function showEmailFields() {
-      document.querySelectorAll("[data-method]").forEach(function (field) {
-        field.hidden = field.getAttribute("data-method") !== methodBox.value;
-      });
-    }
-    methodBox.addEventListener("change", showEmailFields);
-    showEmailFields();
-  </script>
 {% endblock %}

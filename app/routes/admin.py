@@ -2,9 +2,9 @@
 The Admin's pages:
     /admin/accounts          - accounts waiting for approval, and every account
     /admin/accounts/{id}     - one account: correct details, approve, reject,
-                               deactivate, reactivate, send a password reset code
+                               deactivate, reactivate, set a new password
     /admin/business-units    - the list of BRAC business units
-    /admin/settings          - email, the Gemini keys, how long codes work
+    /admin/settings          - the Gemini model and keys
     /admin/audit-log         - every action in the app
 
 Every page here uses admin_user, so only the Admin can open them.
@@ -16,15 +16,13 @@ from fastapi import APIRouter, Depends, Form, Request
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from app import app_settings, settings
+from app import app_settings
 from app.audit import record
 from app.clock import utc_now
 from app.database import get_db
-from app.email_sender import send_email
 from app.models import AuditEntry, BusinessUnit, User, UserStatus
 from app.pages import flash, go_to, render
-from app.routes.auth import send_reset_code
-from app.security import NotAllowed, admin_user
+from app.security import NotAllowed, admin_user, check_new_password, hash_password
 
 router = APIRouter(prefix="/admin")
 
@@ -137,15 +135,7 @@ def approve_account(request: Request, db: Database, admin: Admin, user_id: int, 
     account.approved_by_id = admin.id
     record(db, f"Approved the account of {account.full_name}", actor=admin)
     db.commit()
-
-    send_email(
-        account.email,
-        "Your BRAC Project Management account is approved",
-        f"Hello {account.full_name},\n\n"
-        f"The Admin approved your account. You can sign in now:\n"
-        f"{settings.SITE_URL}/sign-in",
-    )
-    flash(request, f"{account.full_name} can now sign in. We emailed them.")
+    flash(request, f"{account.full_name} can now sign in.")
     return go_to("/admin/accounts")
 
 
@@ -164,14 +154,7 @@ def reject_account(request: Request, db: Database, admin: Admin, user_id: int, r
     account.rejection_reason = reason
     record(db, f"Rejected the account of {account.full_name}", actor=admin, details=reason)
     db.commit()
-
-    send_email(
-        account.email,
-        "Your BRAC Project Management account was not approved",
-        f"Hello {account.full_name},\n\n"
-        f"The Admin did not approve your account.\n\nReason: {reason}",
-    )
-    flash(request, f"The account of {account.full_name} was rejected. We emailed them.")
+    flash(request, f"The account of {account.full_name} was rejected. They see the reason when they try to sign in.")
     return go_to("/admin/accounts")
 
 
@@ -206,17 +189,27 @@ def reactivate_account(request: Request, db: Database, admin: Admin, user_id: in
     return go_to(f"/admin/accounts/{account.id}")
 
 
-@router.post("/accounts/{user_id}/send-reset-code")
-def send_password_reset(request: Request, db: Database, admin: Admin, user_id: int):
+@router.post("/accounts/{user_id}/set-password")
+def set_password(
+    request: Request,
+    db: Database,
+    admin: Admin,
+    user_id: int,
+    password: FormText = "",
+    confirm_password: FormText = "",
+):
+    """For a forgotten password: the Admin types a new one and tells the person.
+    The person can change it afterwards (avatar menu → Change password)."""
     account = find_account(db, user_id)
-    if account.status != UserStatus.ACTIVE:
-        flash(request, "Only active accounts can reset their password.", "error")
-    elif send_reset_code(db, account):
-        record(db, f"Sent a password reset code to {account.full_name}", actor=admin)
-        db.commit()
-        flash(request, f"We emailed a password reset code to {account.email}.")
-    else:
-        flash(request, "We couldn't send the email. Please try again later.", "error")
+    problem = check_new_password(password, confirm_password)
+    if problem:
+        flash(request, f"Password not changed: {problem}", "error")
+        return go_to(f"/admin/accounts/{account.id}")
+
+    account.password_hash = hash_password(password)
+    record(db, f"Set a new password for {account.full_name}", actor=admin)
+    db.commit()
+    flash(request, f"New password set. Tell {account.full_name} the password, and ask them to change it after signing in.")
     return go_to(f"/admin/accounts/{account.id}")
 
 
@@ -320,7 +313,7 @@ def audit_log_page(request: Request, db: Database, admin: Admin, page: int = 1):
 
 
 # ---------------------------------------------------------------------------
-# Settings (email, Gemini keys, code lifetime)
+# Settings (the Gemini model and keys)
 # ---------------------------------------------------------------------------
 
 @router.get("/settings")
@@ -330,7 +323,6 @@ def settings_page(request: Request, db: Database, admin: Admin):
         "settings": app_settings.SETTINGS,
         "values": {s.key: ("" if s.secret else app_settings.get(db, s.key)) for s in app_settings.SETTINGS},
         "hints": {s.key: app_settings.secret_hint(db, s.key) for s in app_settings.SETTINGS if s.secret},
-        "email_problem": app_settings.email_problem(db),
         "errors": {},
     })
 
@@ -354,8 +346,7 @@ async def save_settings(request: Request, db: Database, admin: Admin):
             "settings": app_settings.SETTINGS,
             "values": {s.key: ("" if s.secret else str(form.get(s.key, ""))) for s in app_settings.SETTINGS},
             "hints": {s.key: app_settings.secret_hint(db, s.key) for s in app_settings.SETTINGS if s.secret},
-            "email_problem": app_settings.email_problem(db),
-            "errors": errors,
+                "errors": errors,
         }, status_code=400)
 
     changed = []
@@ -380,20 +371,4 @@ async def save_settings(request: Request, db: Database, admin: Admin):
         flash(request, f"Saved: {', '.join(changed)}.")
     else:
         flash(request, "Nothing was changed.")
-    return go_to("/admin/settings")
-
-
-@router.post("/settings/test-email")
-def send_test_email(request: Request, db: Database, admin: Admin):
-    problem = app_settings.email_problem(db)
-    if problem:
-        flash(request, f"Can't send yet: {problem}", "error")
-    elif send_email(
-        admin.email,
-        "Test email from BRAC Project Management",
-        f"Hello {admin.full_name},\n\nEmail is working. People can now sign up and get their codes.",
-    ):
-        flash(request, f"Test email sent to {admin.email}. Check the inbox (and the spam folder).")
-    else:
-        flash(request, "The test email could not be sent. Check the settings; the server log has the details.", "error")
     return go_to("/admin/settings")

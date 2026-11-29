@@ -1,6 +1,6 @@
 {#
   One account. The Admin can correct the details, then (depending on the status)
-  approve, reject, deactivate, reactivate or send a password reset code.
+  approve, reject, deactivate, reactivate or set a new password.
 #}
 {% extends "base.html" %}
 {% from "_macros.html" import avatar, field_error %}
@@ -41,7 +41,7 @@
                   <label class="field">
                     <span class="field-label">Reason</span>
                     <textarea class="input" name="reason" rows="3" required></textarea>
-                    <span class="field-hint">We email it to them.</span>
+                    <span class="field-hint">They see it when they try to sign in.</span>
                   </label>
                   <button class="button button-danger button-wide" type="submit">Reject the account</button>
                 </form>
@@ -49,9 +49,6 @@
             </details>
           </div>
         </section>
-      {% elif account.status == 'email_unverified' %}
-        <div class="card status-line"><span class="muted">{{ icon("clock", "icon-lg") }}</span>
-          <div>This person has not confirmed their email yet. Nothing to do until they do.</div></div>
       {% elif account.status in ('deactivated', 'rejected') %}
         <div class="card status-line">
           <span style="color: var(--red-text)">{{ icon("user-x", "icon-lg") }}</span>
@@ -99,9 +96,23 @@
           <section class="card card-pad">
             <h2 class="card-title">Account</h2>
             <div class="row-wrap">
-              <form method="post" action="/admin/accounts/{{ account.id }}/send-reset-code">
-                <button class="button" type="submit">{{ icon("key-round", "icon-sm") }} Send a password reset code</button>
-              </form>
+              <details class="menu">
+                <summary class="button">{{ icon("key-round", "icon-sm") }} Set a new password…</summary>
+                <div class="menu-panel left" style="padding: 1rem; width: 22rem">
+                  <form method="post" action="/admin/accounts/{{ account.id }}/set-password">
+                    <label class="field">
+                      <span class="field-label">New password</span>
+                      <input class="input" name="password" type="password" autocomplete="new-password" required>
+                      <span class="field-hint">At least 8 characters. Tell the person, and ask them to change it after signing in.</span>
+                    </label>
+                    <label class="field">
+                      <span class="field-label">Type it again</span>
+                      <input class="input" name="confirm_password" type="password" autocomplete="new-password" required>
+                    </label>
+                    <button class="button button-primary button-wide" type="submit">Set the password</button>
+                  </form>
+                </div>
+              </details>
               {% if account.id != me.id %}
                 <form method="post" action="/admin/accounts/{{ account.id }}/deactivate"
                       onsubmit="return confirm('Deactivate this account? The person will be signed out and will not be able to sign in.')">

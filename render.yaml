@@ -1,8 +1,8 @@
 # Tells Render how to run the app (Render reads this file from the repository).
 # Values marked "sync: false" are asked for when you create the service.
 #
-# Only what the app needs before it can reach the database is set here. Email, the
-# Gemini keys and the other settings are set by the Admin on Admin → Settings.
+# Only what the app needs before it can reach the database is set here. The Gemini
+# keys are set by the Admin on Admin → Settings. The app sends no emails.
 
 services:
   - type: web

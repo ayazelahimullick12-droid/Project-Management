@@ -1,0 +1,27 @@
+{#
+  A table of audit entries. Used by the Admin's audit log, a project's activity
+  log and an account page.
+    entries      = the AuditEntry rows to show
+    show_project = true to add a "Project" column
+#}
+{% if entries %}
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>When</th><th>Who</th>{% if show_project %}<th>Project</th>{% endif %}<th>What</th></tr>
+      </thead>
+      <tbody>
+        {% for entry in entries %}
+          <tr>
+            <td class="nowrap">{{ entry.at | local_time }}</td>
+            <td>{{ entry.actor.full_name if entry.actor else "The app" }}</td>
+            {% if show_project %}<td>{{ entry.project.name if entry.project else "" }}</td>{% endif %}
+            <td>{{ entry.action }}{% if entry.details %}<div class="muted">{{ entry.details }}</div>{% endif %}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% else %}
+  <p class="muted">Nothing yet.</p>
+{% endif %}

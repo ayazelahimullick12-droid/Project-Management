@@ -1,0 +1,36 @@
+# Tells Render how to run the app (Render reads this file from the repository).
+# Values marked "sync: false" are secrets: Render asks you to type them in.
+
+services:
+  - type: web
+    name: brac-project-management
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.4
+      - key: SECRET_KEY
+        generateValue: true
+      - key: HTTPS_ONLY_COOKIES
+        value: "true"
+      - key: TIME_ZONE
+        value: Asia/Dhaka
+      - key: SITE_URL
+        sync: false
+      - key: DATABASE_URL
+        sync: false
+      - key: FIRST_ADMIN_NAME
+        value: Admin
+      - key: FIRST_ADMIN_EMAIL
+        sync: false
+      - key: FIRST_ADMIN_PASSWORD
+        sync: false
+      - key: EMAIL_METHOD
+        value: brevo
+      - key: EMAIL_FROM_ADDRESS
+        sync: false
+      - key: BREVO_API_KEY
+        sync: false

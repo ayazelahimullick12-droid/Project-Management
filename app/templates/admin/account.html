@@ -1,0 +1,94 @@
+{#
+  One account. The Admin can correct the details, then (depending on the status)
+  approve, reject, deactivate, reactivate or send a password reset code.
+#}
+{% extends "base.html" %}
+{% block title %}{{ account.full_name }}{% endblock %}
+{% block content %}
+  {% set me = request.state.user %}
+  <p><a href="/admin/accounts">← Back to accounts</a></p>
+  <h1>{{ account.full_name }}</h1>
+  <p><span class="status status-{{ account.status }}">{{ account.status_label }}</span>
+     · signed up {{ account.created_at | local_time }}
+     {% if account.approved_at %}· approved {{ account.approved_at | local_time }}{% endif %}</p>
+
+  <div class="two-columns">
+    {# ---- Left: details ---- #}
+    <section class="card">
+      <h2>Details</h2>
+      <form method="post" action="/admin/accounts/{{ account.id }}/details">
+        <label for="full_name">Full name</label>
+        <input id="full_name" name="full_name" value="{{ account.full_name }}" required>
+        {% if errors.full_name %}<p class="field-error">{{ errors.full_name }}</p>{% endif %}
+
+        <label for="designation">Designation</label>
+        <input id="designation" name="designation" value="{{ account.designation }}" required>
+        {% if errors.designation %}<p class="field-error">{{ errors.designation }}</p>{% endif %}
+
+        <label for="business_unit">Business unit</label>
+        <select id="business_unit" name="business_unit">
+          {% if account.business_unit_other %}
+            <option value="other" selected>Other: {{ account.business_unit_other }}</option>
+          {% endif %}
+          {% for unit in units %}
+            <option value="{{ unit.id }}" {% if unit.id == account.business_unit_id %}selected{% endif %}>
+              {{ unit.name }}{% if not unit.is_active %} (switched off){% endif %}</option>
+          {% endfor %}
+        </select>
+        {% if errors.business_unit %}<p class="field-error">{{ errors.business_unit }}</p>{% endif %}
+
+        <p class="muted">Email: {{ account.email }}</p>
+        <button class="button" type="submit">Save details</button>
+      </form>
+    </section>
+
+    {# ---- Right: what the Admin can do now ---- #}
+    <section class="card">
+      <h2>Actions</h2>
+
+      {% if account.status == 'pending_approval' %}
+        <form method="post" action="/admin/accounts/{{ account.id }}/approve">
+          {% if account.business_unit_other %}
+            <label class="checkbox">
+              <input type="checkbox" name="add_unit_to_list" value="yes" checked>
+              Add "{{ account.business_unit_other }}" to the list of business units
+            </label>
+          {% endif %}
+          <button class="button button-wide" type="submit">Approve</button>
+        </form>
+
+        <form method="post" action="/admin/accounts/{{ account.id }}/reject" class="space-above">
+          <label for="reason">Reason for rejecting <span class="hint">(we email it to them)</span></label>
+          <textarea id="reason" name="reason" rows="3" required></textarea>
+          <button class="button button-danger button-wide" type="submit">Reject</button>
+        </form>
+
+      {% elif account.status == 'active' %}
+        <form method="post" action="/admin/accounts/{{ account.id }}/send-reset-code">
+          <button class="button button-quiet button-wide" type="submit">Send a password reset code</button>
+        </form>
+        {% if account.id != me.id %}
+          <form method="post" action="/admin/accounts/{{ account.id }}/deactivate" class="space-above"
+                onsubmit="return confirm('Deactivate this account? The person will be signed out and will not be able to sign in.')">
+            <button class="button button-danger button-wide" type="submit">Deactivate</button>
+          </form>
+        {% endif %}
+
+      {% elif account.status in ('deactivated', 'rejected') %}
+        {% if account.rejection_reason %}<p>Rejected because: {{ account.rejection_reason }}</p>{% endif %}
+        <form method="post" action="/admin/accounts/{{ account.id }}/reactivate">
+          <button class="button button-wide" type="submit">Reactivate</button>
+        </form>
+
+      {% else %}
+        <p class="muted">This person has not confirmed their email yet. Nothing to do until they do.</p>
+      {% endif %}
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Recent actions by {{ account.full_name }}</h2>
+    {% set entries = history %}
+    {% include "_audit_table.html" %}
+  </section>
+{% endblock %}

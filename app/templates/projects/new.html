@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Start a project{% endblock %}
+{% block content %}
+  <div class="card narrow">
+    <h1>Start a project</h1>
+    <p class="muted">You become the Project Owner and the Project Manager. You can add your team on the next page.</p>
+
+    <form method="post" action="/projects/new">
+      <label for="name">Project name</label>
+      <input id="name" name="name" value="{{ form.name or '' }}" required autofocus>
+      {% if errors.name %}<p class="field-error">{{ errors.name }}</p>{% endif %}
+
+      <label for="description">What is it about? <span class="hint">(you can change this later)</span></label>
+      <textarea id="description" name="description" rows="5">{{ form.description or '' }}</textarea>
+
+      <button class="button button-wide" type="submit">Create the project</button>
+    </form>
+  </div>
+{% endblock %}

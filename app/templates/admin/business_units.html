@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Business units{% endblock %}
+{% block content %}
+  {% set admin_tab = 'units' %}
+  {% include "admin/_admin_tabs.html" %}
+
+  <p class="muted">People pick their unit from this list when they sign up.
+     A unit that is switched off stays on old records but can't be picked.</p>
+
+  <form method="post" action="/admin/business-units/add" class="inline-form card">
+    <label for="new-unit">Add a unit</label>
+    <input id="new-unit" name="name" placeholder="e.g. Human Resources" required>
+    <button class="button" type="submit">Add</button>
+  </form>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Name</th><th>People</th><th>Status</th><th>Rename</th><th></th></tr></thead>
+      <tbody>
+        {% for unit in units %}
+          <tr>
+            <td>{{ unit.name }}</td>
+            <td>{{ people_per_unit.get(unit.id, 0) }}</td>
+            <td>{{ "On" if unit.is_active else "Switched off" }}</td>
+            <td>
+              <form method="post" action="/admin/business-units/{{ unit.id }}/rename" class="inline-form">
+                <input name="name" value="{{ unit.name }}" aria-label="New name for {{ unit.name }}" required>
+                <button class="button button-small button-quiet" type="submit">Rename</button>
+              </form>
+            </td>
+            <td>
+              <form method="post" action="/admin/business-units/{{ unit.id }}/switch">
+                <button class="button button-small button-quiet" type="submit">
+                  {{ "Switch off" if unit.is_active else "Switch on" }}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+{% endblock %}

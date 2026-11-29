@@ -1,0 +1,9 @@
+{# The project's name and its tabs. Set `tab` to the current one. More tabs come in later steps. #}
+<p><a href="/projects">← All projects</a></p>
+<h1>{{ project.name }}
+  {% if project.is_archived %}<span class="tag tag-warn">Archived · read-only</span>{% endif %}</h1>
+<nav class="tabs" aria-label="Project pages">
+  <a href="/projects/{{ project.id }}" {% if tab == 'overview' %}aria-current="page"{% endif %}>Overview</a>
+  <a href="/projects/{{ project.id }}/team" {% if tab == 'team' %}aria-current="page"{% endif %}>Team</a>
+  <a href="/projects/{{ project.id }}/activity" {% if tab == 'activity' %}aria-current="page"{% endif %}>Activity log</a>
+</nav>

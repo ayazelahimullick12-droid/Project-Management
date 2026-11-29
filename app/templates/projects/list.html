@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Projects{% endblock %}
+{% block content %}
+  <div class="section-head">
+    <h1>Projects</h1>
+    <a class="button" href="/projects/new">Start a project</a>
+  </div>
+
+  <nav class="filter" aria-label="Which projects">
+    <a href="/projects?show=active" {% if show != 'archived' %}aria-current="page"{% endif %}>Active</a>
+    <a href="/projects?show=archived" {% if show == 'archived' %}aria-current="page"{% endif %}>Archived</a>
+  </nav>
+
+  {% if projects %}
+    {% include "projects/_project_cards.html" %}
+  {% elif show == 'archived' %}
+    <p class="muted">No archived projects.</p>
+  {% else %}
+    <p class="muted">You are not in any project yet.</p>
+  {% endif %}
+{% endblock %}

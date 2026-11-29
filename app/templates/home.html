@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+  {% set me = request.state.user %}
+  <h1>Hello, {{ me.full_name }}</h1>
+
+  {% if waiting_accounts %}
+    <div class="next-step">
+      <p><strong>{{ waiting_accounts }}</strong>
+        {{ "account is" if waiting_accounts == 1 else "accounts are" }} waiting for your approval.</p>
+      <a class="button" href="/admin/accounts">Review accounts</a>
+    </div>
+  {% endif %}
+
+  <div class="section-head">
+    <h2>Your projects</h2>
+    <a class="button" href="/projects/new">Start a project</a>
+  </div>
+
+  {% if projects %}
+    {% include "projects/_project_cards.html" %}
+  {% else %}
+    <p class="muted">You are not in any project yet. Start one, or ask a Project Manager to add you.</p>
+  {% endif %}
+{% endblock %}

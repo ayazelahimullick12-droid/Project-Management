@@ -1,0 +1,25 @@
+# The Python packages this app needs.
+# Install them with:  pip install -r requirements.txt
+
+# The web framework and the server that runs it
+fastapi==0.141.1
+uvicorn==0.52.4
+python-multipart==0.0.32   # lets FastAPI read HTML form posts
+jinja2==3.1.6              # HTML templates
+
+# The database
+sqlalchemy==2.0.43         # Python classes <-> database tables
+pymysql==1.1.2             # talks to MySQL
+cryptography==45.0.7       # needed by pymysql for MySQL 8 sign-in
+
+# Security
+bcrypt==4.3.0              # password hashing
+itsdangerous==2.2.0        # signs the sign-in cookie
+
+# Settings and time zones
+python-dotenv==1.1.1       # reads the .env file
+tzdata==2025.2             # time zone data (Windows has none built in)
+
+# Only for running the tests
+pytest==8.4.2
+httpx==0.28.1

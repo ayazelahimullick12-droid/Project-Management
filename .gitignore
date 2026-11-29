@@ -1,0 +1,9 @@
+# Secrets and local data: never put these in git
+.env
+*.db
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/

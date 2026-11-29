@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+  {% set admin_tab = 'accounts' %}
+  {% include "admin/_admin_tabs.html" %}
+
+  <nav class="filter" aria-label="Which accounts">
+    <a href="/admin/accounts?show=waiting" {% if show == 'waiting' %}aria-current="page"{% endif %}>
+      Waiting for approval ({{ waiting_count }})</a>
+    <a href="/admin/accounts?show=all" {% if show == 'all' %}aria-current="page"{% endif %}>All accounts</a>
+  </nav>
+
+  {% if accounts %}
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Name</th><th>Designation</th><th>Business unit</th><th>Email</th><th>Status</th><th>Signed up</th><th></th></tr>
+        </thead>
+        <tbody>
+          {% for account in accounts %}
+            <tr>
+              <td>{{ account.full_name }}{% if account.is_admin %} <span class="tag">Admin</span>{% endif %}</td>
+              <td>{{ account.designation }}</td>
+              <td>{{ account.unit_name }}{% if account.business_unit_other %} <span class="tag tag-warn">not on the list</span>{% endif %}</td>
+              <td>{{ account.email }}</td>
+              <td><span class="status status-{{ account.status }}">{{ account.status_label }}</span></td>
+              <td>{{ account.created_at | local_time }}</td>
+              <td><a class="button button-small" href="/admin/accounts/{{ account.id }}">Open</a></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif show == 'waiting' %}
+    <p class="muted">No accounts are waiting for approval.</p>
+  {% else %}
+    <p class="muted">There are no accounts yet.</p>
+  {% endif %}
+{% endblock %}

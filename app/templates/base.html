@@ -1,0 +1,45 @@
+{#
+  The frame around every page: the top bar, the messages, and the page itself.
+  Other templates start with {% extends "base.html" %} and fill {% block content %}.
+#}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{% endblock %} · BRAC Project Management</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  {% set me = request.state.user %}
+
+  <header class="top-bar">
+    <a class="brand" href="/">
+      <img src="/static/brac-logo.png" alt="BRAC" width="98" height="32">
+      <span>Project Management</span>
+    </a>
+
+    {% if me %}
+      <nav class="main-nav" aria-label="Main">
+        <a href="/">Home</a>
+        <a href="/projects">Projects</a>
+        {% if me.is_admin %}<a href="/admin/accounts">Admin</a>{% endif %}
+      </nav>
+      <div class="me">
+        <span class="me-name">{{ me.full_name }}</span>
+        <form method="post" action="/sign-out">
+          <button class="button button-quiet" type="submit">Sign out</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+
+  <main class="page">
+    {% for item in take_flash_messages(request) %}
+      <div class="notice notice-{{ item.kind }}" role="status">{{ item.message }}</div>
+    {% endfor %}
+
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
